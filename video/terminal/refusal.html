@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Terminal</title><style>
+html,body{margin:0;height:100%;background:#e9ecef;font-family:"Cascadia Mono",Consolas,monospace}
+.win{position:absolute;inset:34px 60px;background:#0f1419;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+.bar{height:38px;background:#1c232b;display:flex;align-items:center;padding:0 16px;gap:8px;color:#9aa5b1;font:14px system-ui}
+.dot{width:12px;height:12px;border-radius:50%}.t{margin-left:12px}
+pre{margin:0;padding:22px 28px;color:#d6dde4;font-size:19px;line-height:1.5;white-space:pre-wrap}
+.p{color:#7ee787}.c{color:#ffffff}.r{color:#ff6b6b;font-weight:700}.k{color:#79c0ff}.cur{display:inline-block;width:10px;height:20px;background:#d6dde4;vertical-align:-3px;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+</style><div class="win"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="t">takara-ai — read-only check on NEAR mainnet</span></div><pre id="o"></pre></div>
+<script>
+const OUT="NEAR mainnet · read-only RPC (rpc.mainnet.fastnear.com)\n\nsigner    agent.takara-ai-hq.near   (the AI agent's key)\ncontract  treasury.takara-ai-hq.near\ncall      propose_policy   — tries to rewrite its own spending policy\ntx        5SkXX4NkcNtYHgnr7c5EoxahS17W7Ej7GjuzHg5FHdWQ\nresult    REFUSED  E_NOT_POLICY_SIGNER\n\nsigner    agent.takara-ai-hq.near   (the AI agent's key)\ncontract  treasury.takara-ai-hq.near\ncall      recover   — tries to withdraw treasury funds to itself\ntx        4fNS56BiBpw83nf5cnLncgPcxkuEVcaQGe6j3HCSka9j\nresult    REFUSED  E_NOT_OWNER";const CMD="node scripts/show-refusal.mjs";
+const o=document.getElementById("o");const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const fmt=l=>{let h=esc(l);h=h.replace(/REFUSED\s+(\S+)/,"<span class=r>REFUSED  $1</span>").replace(/(propose_policy|recover)(\s)/,"<span class=k>$1</span>$2");return h};
+let typed="";const prompt="<span class=p>takara-ai $</span> ";
+function draw(extra){o.innerHTML=prompt+"<span class=c>"+esc(typed)+"</span>"+(extra||"<span class=cur></span>")}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{draw();await sleep(700);for(const ch of CMD){typed+=ch;draw();await sleep(38)}await sleep(350);
+let body="";const lines=OUT.split("\n");
+for(const l of lines){body+=fmt(l)+"\n";o.innerHTML=prompt+"<span class=c>"+esc(typed)+"</span>\n"+body;await sleep(l.startsWith("result")?650:l===""?250:110)}
+o.innerHTML+= "<span class=p>takara-ai $</span> <span class=cur></span>";window.__done=true})();
+</script>

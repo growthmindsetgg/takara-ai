@@ -1,0 +1,97 @@
+{
+  "voice": "kokoro-82m hm_omega (Indian male, offline; video/tools/tts_kokoro.py). Fallbacks: en-IN-PrabhatNeural via video/tools/tts.py",
+  "rate": "speed 1.0",
+  "pitch": "+0Hz",
+  "lines": [
+    {
+      "id": "n01_open",
+      "beat": "Open: test 8",
+      "shots": [
+        "s00_terminal",
+        "s01_tx_policy"
+      ],
+      "text": "If an AI agent runs your company's money, what stops it from taking over? Here's ours, live on NEAR mainnet. Its own key tried to rewrite its rules, and to pull the funds out. The contract said no, both times."
+    },
+    {
+      "id": "n02_monday",
+      "beat": "Monday",
+      "shots": [
+        "s03_home"
+      ],
+      "text": "One week at a small business. Monday. Banto sets money aside for every accepted bill, so of 0.88 USDC, real money kept small on purpose, only 0.075 is free to spend."
+    },
+    {
+      "id": "n03_policy",
+      "beat": "Monday",
+      "shots": [
+        "s04_policy"
+      ],
+      "text": "The limits come from a policy only the owner can sign."
+    },
+    {
+      "id": "n04_tuesday",
+      "beat": "Tuesday: test 5",
+      "shots": [
+        "s05_railway"
+      ],
+      "text": "Tuesday. A Railway invoice asks to be paid to a new account. Payment freezes, both accounts are shown, and the vendor record is untouched. The agent's key can't approve the change. A Signer can, and then a 24 hour cooling off runs."
+    },
+    {
+      "id": "n05_wednesday",
+      "beat": "Wednesday",
+      "shots": [
+        "s06_approvals"
+      ],
+      "text": "Wednesday. A new agency bills 0.90. Until a Signer accepts it, nothing is reserved, and the app warns that approving would leave the business short."
+    },
+    {
+      "id": "n06_reject",
+      "beat": "Wednesday: Signer rejects on chain",
+      "shots": [
+        "w01_confirm"
+      ],
+      "text": "So the Signer rejects it, with their own key. One call, no deposit, and the contract checks who signed."
+    },
+    {
+      "id": "n07_thursday",
+      "beat": "Thursday",
+      "shots": [
+        "s07_caught"
+      ],
+      "text": "Thursday. Ana asks for 0.40. Refused. That money is reserved for payroll and Railway, and the reason names both."
+    },
+    {
+      "id": "n08_ask",
+      "beat": "Thursday",
+      "shots": [
+        "s08_ask"
+      ],
+      "text": "Ask Banto why, and it answers from the books. It can't move money."
+    },
+    {
+      "id": "n09_friday",
+      "beat": "Friday",
+      "shots": [
+        "s09_ana",
+        "s14_payout_tx"
+      ],
+      "text": "Friday. After a top-up, the same payment clears. Ana sees it paid: 0.40 USDC, a real transfer on NEAR."
+    },
+    {
+      "id": "n10_report",
+      "beat": "Close: report",
+      "shots": [
+        "s10_howcalc"
+      ],
+      "text": "Every figure in the report is read from the chain, with its query. No model writes a number."
+    },
+    {
+      "id": "n12_end",
+      "beat": "End",
+      "shots": [
+        "s12_hero"
+      ],
+      "text": "Takara. An agent that keeps your books, and can't take your money."
+    }
+  ]
+}

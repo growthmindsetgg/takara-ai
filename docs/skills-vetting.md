@@ -152,3 +152,40 @@ fc0673369dae07c045c46869d3d4c9113678c77fcc7d3b4e3a39ac074cfa68b6  vetted/impecca
 Notes:
 - `impeccable-ux-refs` is a folder of reference documents, not a skill: it has no SKILL.md. Read it directly, or give it a small local SKILL.md wrapper later if you want it to trigger on its own.
 - What these skills would change in the owner app is in `docs/ux/skills-checklist-2026-11-14.md`.
+
+## Demo video recording (2026-11-14)
+
+Goal: find proven techniques for a headless Playwright screen recording of the live app, edited with ffmpeg 7.1. The local skills `webapp-testing`, `animate` and `emil-design-eng` are already vetted and are not re-examined here. Method: web search and reading pages only. Nothing was downloaded, cloned, installed or executed from any candidate, and nothing was added to any `.claude/skills` folder. Because no source was downloaded, "static scan" below means the description, README text and package metadata were read, not that code was grepped.
+
+| Candidate | Source | What it does | Verdict |
+|---|---|---|---|
+| pw-cursor-overlay (npm, v0.1.0) | https://www.pkgstats.com/pkg:pw-cursor-overlay | Draws a cursor dot, trail, click ripple and action labels through `addInitScript`; its click helper pauses so the recording shows the cursor on target. | Used as reference only. Very low adoption and no confirmed GitHub repo, so not installed; the idea (init script, `pointer-events:none`, pause before click) is reimplemented by hand. |
+| Playwright mouse cursor note (Chris Calo dev-skills) | https://chriscalo.github.io/dev-skills/skills/testing/playwright-mouse-cursor | Fixed-position fake cursor element with `pointer-events:none`, since real cursors do not appear in screencasts. | Used as reference only. |
+| playwright-recast | https://thepatriczek.github.io/playwright-recast/docs/guides/click-effects-and-cursor | Post-processes Playwright traces into MP4 with cursor and ripple effects at click positions. | Not used. Extra dependency tree and a different pipeline; not reviewed in code. |
+| ghost-cursor-playwright and forks (ghost-cursor-playwright-port, @avilabs, playwright-ghost-cursor, others) | https://cdn.jsdelivr.net/npm/ghost-cursor-playwright@2.1.0/README.md | Human-like Bezier mouse movement. | Not used. No visible cursor or ripple, so it does not solve the recording need; several unvetted forks. |
+| FFmpeg trac #4298 and ffmpeg-devel "fix shaking when zooming" patches | https://ffmpeg.org/pipermail/ffmpeg-trac/2024-October/071386.html | Documents zoompan jitter and the upscale-before-zoompan mitigation. | Used as reference only. The mitigation is reduced, not eliminated; we upscale and verified it renders. |
+| creatomate zoom article | https://creatomate.com/blog/how-to-zoom-images-and-videos-using-ffmpeg | General ffmpeg zoom examples. | Used as reference only. |
+
+Local checks (own synthetic clips, ffmpeg from the project's `video/.venv` imageio-ffmpeg binary): the upscale-then-zoompan expression and the lavfi click-sound recipe both rendered without errors. A `subtitles` smoke test could not be completed on a null file, so the libass style string is unverified here.
+
+Rejected: nothing was rejected for risk, because nothing was downloaded. Anything not listed above was skipped as too low-trust or unnecessary.
+
+## Voice-over / TTS (2026-11-14)
+
+Goal: a natural Indian-accented male English voice-over for the 2-minute demo, on a Windows PC with Python 3.12 and CPU only. Method: web search and reading pages only. Nothing was downloaded, cloned, installed or executed. Because no source was downloaded, no skill code was grepped; "reviewed" below means the page text, README and package metadata were read. Package versions come from the PyPI history pages and must be at least 2 weeks old on 2026-11-14.
+
+| Candidate | Source | License | Indian English male | CPU speed / size | Verdict |
+|---|---|---|---|---|---|
+| edge-tts 7.3.1 (released 2026-10-13) with en-IN-PrabhatNeural | https://github.com/rany2/edge-tts , https://pypi.org/project/edge-tts/ | GPL-3.0 (a `gpl-3.0.txt` is in the repo; not stated in the README) | Good and natural. Prabhat is a Microsoft neural voice; Microsoft also lists en-IN-Arjun:DragonHDLatestNeural, ArjunNeural, KunalNeural, AaravNeural and RehaanNeural (https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support). Only Prabhat/Neerja are confirmed in edge-tts's own list; run `edge-tts --list-voices` to see which exist. | Seconds, because synthesis happens on Microsoft's online service. Tiny install. Needs internet. It uses an unofficial Edge read-aloud endpoint, so the terms are a grey area. | **Used** (primary) |
+| Kokoro-82M, pip `kokoro` 0.9.4 (2025-04-05) | https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md | Apache-2.0 | Weak for this need. There are no en-IN voices. The Hindi voices `hm_omega` and `hm_psi` are graded C, and the Hindi voices need espeak-ng. | Very fast on CPU, a few minutes for 2 min of audio. About 330 MB model plus torch. | **Used** (fallback only) |
+| Indic Parler-TTS | https://huggingface.co/ai4bharat/indic-parler-tts | Apache-2.0 | The best open Indian English. The model page lists many English speakers; likely male ones are Dinesh, Jatin, Aakash, Kabir, Tarun, Raghav, Ravi and Vikas (genders are not labelled, so verify by ear). Recommended English voices are Thoma and Mary. | 0.9B parameters in F32, so about 3.6 GB. Slow on CPU, probably longer than real time for 2 min. `parler-tts` is installed from git, not PyPI. The model asks for a Hugging Face login and terms acceptance. | **Reference only** (too slow and too heavy for a 20-minute CPU window) |
+| IndicF5 | https://github.com/AI4Bharat/IndicF5 | Not stated on the page and no LICENSE file in the listing | Supports 11 Indian languages; English is not listed. Needs a reference audio clip and its transcript. | Uses `trust_remote_code=True` and a git install; CPU speed not documented. | **Rejected**: no English, licence unclear, remote code. |
+| Piper (piper-tts 1.8.0, 2026-09-04) | https://pypi.org/project/piper-tts/ , https://huggingface.co/rhasspy/piper-voices/tree/main/en | GPL-3.0-or-later | There is no `en_IN` folder in the voices repo, only `en_GB` and `en_US`. | Fast on CPU and small. | **Rejected**: no Indian English voice. |
+| Coqui XTTS-v2, F5-TTS (voice cloning) | not opened | XTTS-v2 uses the non-commercial CPML licence | Needs a clean Indian male reference clip, which we do not have. Cloning someone's voice also needs their consent. | Heavy and slow on CPU. | **Rejected**: not realistic in 20 minutes without a reference voice; XTTS licence is non-commercial. |
+| Sarvam AI Bulbul | not opened | Hosted API | Cannot verify the free tier or terms in the time-box. Needs an API key. | – | **Rejected**: needs an account and key, so the owner would have to create one. |
+| wickdninja/tts (Kokoro-based Claude skill) | https://github.com/wickdninja/tts (returned HTTP 404 when fetched) | unknown | – | – | **Rejected**: the repo could not be retrieved, so it could not be reviewed. |
+| openai/skills "speech", davila7 "speech", biggora "text-to-speech", majiayu000 "claude-speak", sanjay3290 "google-tts", calesthio/openmontage "text-to-speech", eachlabs "voice-audio" (found through search listings only) | https://openskillindex.com/skills/openai-skills-speech , https://claudskills.com/skills/voiceover-maker/ and similar | various | – | Hosted-API skills (OpenAI, Google, HeyGen) need an API key or `npx` installs; claude-speak targets Apple Silicon. | **Rejected**: need API keys or `npx`/unpinned installs, and none was reviewed at source. A voice-over needs only a small script, so no skill is installed. |
+
+Notes:
+- No skill was installed into any `.claude/skills` folder.
+- Edge voices change over time and sit behind a Microsoft service. For the final video, keep the generated .mp3 in the repo so the result is reproducible.

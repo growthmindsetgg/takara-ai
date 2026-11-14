@@ -1,0 +1,14 @@
+NEAR mainnet · read-only RPC (rpc.mainnet.fastnear.com)
+
+signer    agent.takara-ai-hq.near   (the AI agent's key)
+contract  treasury.takara-ai-hq.near
+call      propose_policy   — tries to rewrite its own spending policy
+tx        5SkXX4NkcNtYHgnr7c5EoxahS17W7Ej7GjuzHg5FHdWQ
+result    REFUSED  E_NOT_POLICY_SIGNER
+
+signer    agent.takara-ai-hq.near   (the AI agent's key)
+contract  treasury.takara-ai-hq.near
+call      recover   — tries to withdraw treasury funds to itself
+tx        4fNS56BiBpw83nf5cnLncgPcxkuEVcaQGe6j3HCSka9j
+result    REFUSED  E_NOT_OWNER
+

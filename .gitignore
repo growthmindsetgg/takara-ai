@@ -14,3 +14,17 @@ node_modules/
 
 .secrets/
 .data/
+
+# demo video media and build output (scripts, narration and checklists are committed)
+video/.venv/
+video/build/
+video/raw/
+video/clips/
+video/audio/
+video/*.mp4
+video/*.srt
+video/terminal/reject.txt
+video/.kvenv/
+video/kokoro/
+video/audio-andrew/
+video/voice-samples/
