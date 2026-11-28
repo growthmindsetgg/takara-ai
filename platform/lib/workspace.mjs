@@ -216,20 +216,22 @@ export function schedule(doc, me, today, days = 60) {
   const fin = FIN.includes(me.role);
   if (fin) {
     for (const s of doc.subs) {
-      if (s.status !== "active") continue;
+      if (s.status !== "active" || subEnded(s, today)) continue;
+      // Overdue: listed once at its nextDueDate, not once per missed cycle; later cycles follow once it's paid.
+      if (s.nextDueDate < today) { out.push({ date: s.nextDueDate, kind: "sub", id: s.id, name: s.vendor, amount: s.amount, overdue: true }); continue; }
       let d = s.nextDueDate;
       for (let i = 0; i < 400 && d <= end && (!s.endDate || d <= s.endDate); i++) {
-        out.push({ date: d, kind: "sub", id: s.id, name: s.vendor, amount: s.amount });
+        out.push({ date: d, kind: "sub", id: s.id, name: s.vendor, amount: s.amount, overdue: false });
         d = advance(d, s.cadence, s.startDate);
       }
     }
-    for (const b of doc.bills) if (b.status === "open" && b.dueDate <= end) out.push({ date: b.dueDate, kind: "bill", id: b.id, name: b.vendor, amount: b.amount });
+    for (const b of doc.bills) if (b.status === "open" && b.dueDate <= end) out.push({ date: b.dueDate, kind: "bill", id: b.id, name: b.vendor, amount: b.amount, overdue: b.dueDate < today });
   }
   for (const m of fin ? doc.members : doc.members.filter((x) => x.accountId === me.accountId)) {
     if (!m.pay) continue;
     let d = payNext(m.pay, today);
     for (let i = 0; i < 400 && d <= end; i++) {
-      out.push({ date: d, kind: "pay", id: m.accountId, name: m.name, amount: m.pay.amount });
+      out.push({ date: d, kind: "pay", id: m.accountId, name: m.name, amount: m.pay.amount, overdue: false });
       d = advance(d, m.pay.cadence, m.pay.nextDate);
     }
   }
@@ -362,10 +364,13 @@ export function ask(doc, me, question, today) {
     else if (/\bnext month\b/.test(q)) { from = addDays(endOfMonth(today), 1); to = endOfMonth(from); label = `next month (${from} to ${to})`; }
     else if (n) { const d = Math.min(366, Math.max(1, +n[1])); to = addDays(today, d - 1); label = `in the next ${d} days`; }
     else if (/\b(upcoming|coming up)\b/.test(q)) { to = addDays(today, 29); label = "in the next 30 days"; }
-    const items = sched(diffDays(today, to)).filter((x) => x.date >= from && x.date <= to);
-    if (!items.length) return { answer: `Nothing is due ${label}.`, items };
+    const all = sched(diffDays(today, to));
+    const late = all.filter((x) => x.overdue);
+    const items = all.filter((x) => !x.overdue && x.date >= from && x.date <= to);
+    const lead = late.length ? `${late.length} overdue: ${list(late.map((x) => `${x.name} ${fmtAmt(x.amount)}, due since ${x.date}`))}. ` : "";
+    if (!items.length) return { answer: `${lead}${late.length ? "Nothing else" : "Nothing"} is due ${label}.`, items: late };
     const total = items.reduce((t, x) => t + toMicro(x.amount), 0n);
-    return { answer: `${plural(items.length, "payment")} due ${label}, ${money(total)} in total: ${list(lines(items))}.`, items };
+    return { answer: `${lead}${plural(items.length, "payment")} due ${label}, ${money(total)} in total: ${list(lines(items))}.`, items: [...late, ...items] };
   }
 
   // payroll

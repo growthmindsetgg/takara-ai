@@ -400,7 +400,8 @@ test("subscriptions and bills: CRUD, paid advances dates, schedule, alerts, CSV,
     "2026-01-10 bill Lawyer", "2026-01-18 sub Slack", "2026-01-21 sub Office Cleaner", "2026-01-25 bill Landlord",
     "2026-01-28 sub Office Cleaner", "2026-01-31 pay Alice", "2026-02-01 sub Adobe",
   ]);
-  assert.deepEqual(sch.body[5], { date: "2026-01-31", kind: "pay", id: "alice.near", name: "Alice", amount: "5000" });
+  assert.deepEqual(sch.body[5], { date: "2026-01-31", kind: "pay", id: "alice.near", name: "Alice", amount: "5000", overdue: false });
+  assert.deepEqual(sch.body.filter((x) => x.overdue).map((x) => x.name), ["Lawyer", "Slack"]);
   const year = await call(env.api, "GET", P("schedule"), { token: A, query: { days: "366" } });
   assert.equal(year.body.filter((x) => x.name === "Adobe").length, 1, "nothing after endDate");
   assert.deepEqual(year.body.filter((x) => x.name === "Figma").map((x) => x.date).slice(0, 3), ["2026-05-31", "2026-06-30", "2026-07-31"]);
@@ -423,8 +424,8 @@ test("subscriptions and bills: CRUD, paid advances dates, schedule, alerts, CSV,
   // ask
   const ask = async (q) => (await call(env.api, "POST", P("ask"), { token: A, body: { question: q } })).body;
   const week = await ask("What's due this week?");
-  assert.match(week.answer, /^2 payments due in the next 7 days, 2,080\.00 USDC in total: tomorrow: Office Cleaner 80\.00 USDC and 2026-01-25: Landlord 2,000\.00 USDC\.$/);
-  assert.equal(week.items.length, 2);
+  assert.match(week.answer, /^2 overdue: Lawyer 750\.25 USDC, due since 2026-01-10 and Slack 12\.50 USDC, due since 2026-01-18\. 2 payments due in the next 7 days, 2,080\.00 USDC in total: tomorrow: Office Cleaner 80\.00 USDC and 2026-01-25: Landlord 2,000\.00 USDC\.$/);
+  assert.equal(week.items.length, 4);
   assert.match((await ask("how much do subscriptions cost per month")).answer, /^4 active subscriptions cost 454\.17 USDC per month \(5,450\.00 USDC per year\)/);
   assert.match((await ask("what do subscriptions cost per year?")).answer, /5,450\.00 USDC per year/);
   assert.match((await ask("when is Figma due?")).answer, /^Figma is next due 2026-05-31: 45\.00 USDC, billed monthly\.$/);
@@ -432,7 +433,7 @@ test("subscriptions and bills: CRUD, paid advances dates, schedule, alerts, CSV,
   assert.match((await ask("when is Alice paid")).answer, /Alice is next paid 2026-01-31/);
   assert.match((await ask("who's on payroll?")).answer, /^1 person on payroll, about 5,000\.00 USDC per month: Alice/);
   assert.match((await ask("what is overdue")).answer, /^2 payments overdue, 762\.75 USDC in total: 2026-01-10: Lawyer 750\.25 USDC and 2026-01-18: Slack 12\.50 USDC\.$/);
-  assert.match((await ask("what's due today")).answer, /^Nothing is due today\.$/);
+  assert.match((await ask("what's due today")).answer, /^2 overdue: .*\. Nothing else is due today\.$/);
   assert.match((await ask("what's the weather in Lisbon?")).answer, /^I don't know that from this workspace's data/);
   assert.equal((await call(env.api, "POST", P("ask"), { token: A, body: { question: "x".repeat(501) } })).status, 400);
   const before = (await call(env.api, "GET", P("activity"), { token: A })).body.length;
@@ -520,4 +521,29 @@ test("unknown routes and methods", async () => {
   assert.equal((await call(env.api, "GET", "v1/nope", { token: A })).status, 404);
   assert.equal((await call(env.api, "PUT", "v1/me", { token: A })).status, 405);
   assert.equal((await call(env.api, "GET", "auth/challenge")).status, 405);
+});
+
+test("an overdue subscription shows once, flagged, and leads due-soon answers", async () => {
+  const saved = clock;
+  clock = Date.parse("2026-11-28T12:00:00Z");
+  const env = setup();
+  const A = await signIn(env, "alice.near");
+  const id = (await call(env.api, "POST", "v1/biz", { token: A, body: { name: "Late Co" } })).body.id;
+  const P = (p) => `v1/biz/${id}/${p}`;
+  const s = (await call(env.api, "POST", P("subs"), { token: A, body: { vendor: "E2E Monthly", amount: "12.5", cadence: "monthly", startDate: "2026-01-31" } })).body;
+  for (let i = 0; i < 2; i++) await call(env.api, "POST", P(`subs/${s.id}/paid`), { token: A, body: {} });
+  const ask = async (q) => (await call(env.api, "POST", P("ask"), { token: A, body: { question: q } })).body;
+  assert.equal((await ask("what's due this week")).answer, "1 overdue: E2E Monthly 12.50 USDC, due since 2026-03-31. Nothing else is due in the next 7 days.");
+  await call(env.api, "POST", P("bills"), { token: A, body: { vendor: "E2E Bill", amount: "75.25", dueDate: "2026-12-01" } });
+  const sch = (await call(env.api, "GET", P("schedule"), { token: A, query: { days: "60" } })).body;
+  assert.deepEqual(sch.filter((x) => x.id === s.id), [{ date: "2026-03-31", kind: "sub", id: s.id, name: "E2E Monthly", amount: "12.5", overdue: true }], "one item, not one per missed cycle");
+  assert.deepEqual(sch.map((x) => [x.date, x.overdue]), [["2026-03-31", true], ["2026-12-01", false]]);
+  const week = await ask("what's due this week");
+  assert.equal(week.answer, "1 overdue: E2E Monthly 12.50 USDC, due since 2026-03-31. 1 payment due in the next 7 days, 75.25 USDC in total: 2026-12-01: E2E Bill 75.25 USDC.");
+  assert.deepEqual(week.items.map((x) => x.name), ["E2E Monthly", "E2E Bill"]);
+  // once caught up, the regular cycles come back
+  for (let i = 0; i < 8; i++) await call(env.api, "POST", P(`subs/${s.id}/paid`), { token: A, body: {} });
+  const sch2 = (await call(env.api, "GET", P("schedule"), { token: A, query: { days: "40" } })).body.filter((x) => x.id === s.id);
+  assert.deepEqual(sch2.map((x) => [x.date, x.overdue]), [["2026-11-30", false], ["2026-12-31", false]]);
+  clock = saved;
 });
