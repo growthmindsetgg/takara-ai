@@ -481,11 +481,26 @@ test("subscriptions and bills: CRUD, paid advances dates, schedule, alerts, CSV,
   const impm = await call(env.api, "POST", P("import"), { token: A, body: { what: "members", rows: [
     { accountId: "dave.near", name: "Dave", payAmount: "2500", payCadence: "biweekly", payNextDate: "2026-01-23" },
     { accountId: "alice.near", name: "Dup" },
-    { accountId: "Bad Account", name: "x" },
+    { name: "", role: "employee" },
     { "Account ID": "erin.near", Name: "Erin", Role: "Admin", "Payout address": "erin-pay.near" },
+    { name: "dave" },
   ] } });
-  assert.deepEqual([impm.body.added, impm.body.skipped.map((s) => s.row)], [2, [1, 2]]);
+  // each row becomes an invite; nobody joins until they accept it themselves
+  assert.deepEqual(impm.body.added.map((a) => [a.name, a.role]), [["Dave", "employee"], ["Erin", "admin"]]);
+  assert.ok(impm.body.added.every((a) => a.code && a.url.endsWith(`invite=${encodeURIComponent(a.code)}`)));
+  assert.deepEqual(impm.body.skipped.map((s) => [s.row, s.reason]), [[1, "already a member"], [2, "name must be 1 to 80 characters"], [4, "already invited"]]);
   const D = await signIn(env, "dave.near");
+  assert.deepEqual((await call(env.api, "GET", "v1/me", { token: D })).body.memberships, [], "not a member before accepting");
+  assert.equal((await call(env.api, "GET", `v1/biz/${id}`, { token: D })).status, 403);
+  assert.ok(!(await call(env.api, "GET", P("members"), { token: A })).body.some((m) => m.name === "Dave" || m.name === "Erin"));
+  const openInv = (await call(env.api, "GET", P("invites"), { token: A })).body;
+  assert.deepEqual(openInv.map((i) => i.name).sort(), ["Dave", "Erin"]);
+  assert.equal(openInv.find((i) => i.name === "Dave").payCadence, "biweekly");
+  const daveCode = impm.body.added[0].code;
+  assert.deepEqual((await call(env.api, "GET", `v1/invites/${daveCode}`, { token: D })).body, { bizName: "Acme", role: "employee", name: "Dave" });
+  const acceptD = await call(env.api, "POST", `v1/invites/${daveCode}/accept`, { token: D, body: {} });
+  assert.equal(acceptD.status, 201);
+  assert.deepEqual(acceptD.body.pay, { amount: "2500", cadence: "biweekly", nextDate: "2026-01-23" });
   const meD = await call(env.api, "GET", "v1/me", { token: D });
   assert.deepEqual(meD.body.memberships, [{ bizId: id, name: "Acme", role: "employee" }]);
   assert.equal((await call(env.api, "POST", P("import"), { token: D, body: { what: "subs", rows: [] } })).status, 403);
@@ -546,4 +561,56 @@ test("an overdue subscription shows once, flagged, and leads due-soon answers", 
   const sch2 = (await call(env.api, "GET", P("schedule"), { token: A, query: { days: "40" } })).body.filter((x) => x.id === s.id);
   assert.deepEqual(sch2.map((x) => [x.date, x.overdue]), [["2026-11-30", false], ["2026-12-31", false]]);
   clock = saved;
+});
+
+test("member import by an admin: invites only, owner rows skipped, accounts untouched until accepted", async () => {
+  const env = setup();
+  const A = await signIn(env, "alice.near");
+  const B = await signIn(env, "bob.near");
+  const F = await signIn(env, "fay.near");
+  const id = (await call(env.api, "POST", "v1/biz", { token: A, body: { name: "Acme" } })).body.id;
+  const inv = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: A, body: { name: "Bob", role: "admin" } });
+  await call(env.api, "POST", `v1/invites/${inv.body.code}/accept`, { token: B, body: {} });
+  const r = await call(env.api, "POST", `v1/biz/${id}/import`, { token: B, body: { what: "members", rows: [
+    { accountId: "eve.near", name: "Eve", role: "owner" },
+    { accountId: "fay.near", name: "Fay", role: "signer", email: "fay@example.com" },
+  ] } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.added.map((a) => [a.name, a.role]), [["Fay", "signer"]]);
+  assert.deepEqual(r.body.skipped, [{ row: 0, reason: "Only an owner can invite an owner." }]);
+  // fay.near was named in the row but is not a member and has no index entry
+  assert.deepEqual((await call(env.api, "GET", "v1/me", { token: F })).body.memberships, []);
+  assert.equal((await call(env.api, "GET", `v1/biz/${id}/members`, { token: A })).body.length, 2);
+  const acc = await call(env.api, "POST", `v1/invites/${r.body.added[0].code}/accept`, { token: F, body: { name: "Fay" } });
+  assert.equal(acc.body.role, "signer");
+  assert.equal(acc.body.email, "fay@example.com");
+  assert.deepEqual((await call(env.api, "GET", "v1/me", { token: F })).body.memberships, [{ bizId: id, name: "Acme", role: "signer" }]);
+  // whoever holds the code joins as themselves: the code is single use
+  const again = await call(env.api, "POST", `v1/invites/${r.body.added[0].code}/accept`, { token: A, body: {} });
+  assert.equal(again.status, 404);
+  const act = (await call(env.api, "GET", `v1/biz/${id}/activity`, { token: A })).body;
+  assert.ok(act.some((x) => x.action === "import.members" && /Invited 1 person by import, skipped 1/.test(x.summary)));
+});
+
+test("sign-in challenges are limited per IP", async () => {
+  const env = setup();
+  const ch = (ip) => env.api.handle({ method: "POST", path: "auth/challenge", body: { network: "mainnet" }, headers: {}, ip });
+  for (let i = 0; i < 20; i++) assert.equal((await ch("203.0.113.7")).status, 200, `challenge ${i + 1}`);
+  const over = await ch("203.0.113.7");
+  assert.equal(over.status, 429);
+  assert.equal(over.json.error, "rate_limited");
+  assert.equal((await ch("198.51.100.2")).status, 200, "another IP is not affected");
+  clock += 61000;
+  assert.equal((await ch("203.0.113.7")).status, 200, "the window resets after a minute");
+});
+
+test("the Node adapter takes the first x-forwarded-for hop as the client IP", async () => {
+  const { nodeHandler } = await import("../lib/workspace.mjs");
+  const seen = [];
+  const fake = { handle: async (r) => { seen.push(r.ip); return { status: 200, json: {} }; } };
+  const h = nodeHandler(fake, "/api/auth");
+  const res = { setHeader() {}, end() {} };
+  await h({ method: "POST", url: "/api/auth/challenge", headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1", host: "x" }, body: {} }, res);
+  await h({ method: "POST", url: "/api/auth/challenge", headers: { host: "x" }, body: {}, socket: { remoteAddress: "127.0.0.1" } }, res);
+  assert.deepEqual(seen, ["203.0.113.9", "127.0.0.1"]);
 });

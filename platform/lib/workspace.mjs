@@ -104,6 +104,7 @@ const FIN = ["owner", "admin", "signer"]; // see all money records
 const MANAGE = ["owner", "admin"];
 const SUB_CADENCES = ["weekly", "monthly", "quarterly", "yearly"];
 const PAY_CADENCES = ["weekly", "biweekly", "monthly"];
+const INVITE_TTL_MS = 7 * 86400000;
 const LIMITS = { members: 500, subs: 1000, bills: 2000, invites: 100, log: 500, bizPerAccount: 50, importRows: 500 };
 
 const vName = (v, field = "name") => {
@@ -466,6 +467,16 @@ export function createWorkspaceApi(opts = {}) {
   const getStore = () => (store ??= defaultStore());
   const getSecret = () => opts.secret ?? sessionSecret().secret;
   const hits = new Map();
+  const challengeLimit = opts.challengeLimit ?? 20;
+  const ipHits = new Map();
+  /** Per-instance limit on unauthenticated challenges: N per client IP per minute. */
+  function ipLimit(ip) {
+    const k = String(ip || "unknown"), t = now();
+    let h = ipHits.get(k);
+    if (!h || t - h.start >= 60000) { h = { start: t, n: 0 }; ipHits.set(k, h); }
+    if (++h.n > challengeLimit) fail(429, "rate_limited", "Too many sign-in attempts from this network. Wait a minute and try again.");
+    if (ipHits.size > 10000) for (const [kk, v] of ipHits) if (t - v.start >= 60000) ipHits.delete(kk);
+  }
 
   function rateLimit(s) {
     const k = `${s.net}:${s.acct}`, t = now();
@@ -537,7 +548,7 @@ export function createWorkspaceApi(opts = {}) {
   const R = [];
   const route = (method, pattern, fn, { auth = true } = {}) => R.push({ method, parts: pattern.split("/"), fn, auth });
 
-  route("POST", "auth/challenge", (c) => createChallenge(getStore(), c.body ?? {}, now()), { auth: false });
+  route("POST", "auth/challenge", (c) => { ipLimit(c.ip); return createChallenge(getStore(), c.body ?? {}, now()); }, { auth: false });
   route("POST", "auth/verify", async (c) => {
     const secret = getSecret();
     const s = await verifyChallenge(getStore(), c.body ?? {}, { keyCheck });
@@ -683,21 +694,29 @@ export function createWorkspaceApi(opts = {}) {
   }
 
   // invites
-  route("POST", "v1/biz/:id/invites", async (c) => {
-    strictKeys(c.body, ["name", "email", "role", "payAmount", "payCadence", "payNextDate"]);
-    const doc = await loadBiz(c.params.id);
-    const me = access(doc, c.s, MANAGE);
-    const b = c.body;
+  /** An invite record (without its code) from POST /invites fields; also used for member import. */
+  function makeInvite(b, me, bizId) {
     const role = vEnum(b.role, ROLES, "role");
     if (role === "owner" && me.role !== "owner") fail(403, "forbidden", "Only an owner can invite an owner.");
-    const inv = { bizId: doc.business.id, role, name: vName(b.name), email: vEmail(b.email), payAmount: null, payCadence: null, payNextDate: null, expiresAt: new Date(now() + 7 * 86400000).toISOString(), createdBy: c.s.acct };
+    const inv = { bizId, role, name: vName(b.name), email: vEmail(b.email), payAmount: null, payCadence: null, payNextDate: null, expiresAt: new Date(now() + INVITE_TTL_MS).toISOString(), createdBy: me.accountId };
     if (b.payAmount != null && b.payAmount !== "") {
       inv.payAmount = vAmount(b.payAmount, "payAmount");
       inv.payCadence = vEnum(b.payCadence ?? "monthly", PAY_CADENCES, "payCadence");
       inv.payNextDate = b.payNextDate == null || b.payNextDate === "" ? null : vDate(b.payNextDate, "payNextDate");
     } else if (b.payCadence != null || b.payNextDate != null) fail(400, "bad_payAmount", "payAmount is required with payCadence or payNextDate");
-    const code = randomBytes(18).toString("base64url");
-    await getStore().put(inviteKey(code), { bizId: inv.bizId, expiresAt: inv.expiresAt }, { create: true, ttlMs: 7 * 86400000 });
+    return inv;
+  }
+  const newCode = () => randomBytes(18).toString("base64url");
+  const putPointer = (code, inv) => getStore().put(inviteKey(code), { bizId: inv.bizId, expiresAt: inv.expiresAt }, { create: true, ttlMs: INVITE_TTL_MS });
+
+  route("POST", "v1/biz/:id/invites", async (c) => {
+    strictKeys(c.body, ["name", "email", "role", "payAmount", "payCadence", "payNextDate"]);
+    const doc = await loadBiz(c.params.id);
+    const me = access(doc, c.s, MANAGE);
+    const inv = makeInvite(c.body, me, doc.business.id);
+    const role = inv.role;
+    const code = newCode();
+    await putPointer(code, inv);
     await mutate(c, MANAGE, (d, me2) => {
       liveInvites(d);
       if (d.invites.length >= LIMITS.invites) fail(409, "too_many", `At most ${LIMITS.invites} open invites.`);
@@ -858,25 +877,28 @@ export function createWorkspaceApi(opts = {}) {
     const what = vEnum(c.body.what, ["members", "subs"], "what");
     if (!Array.isArray(c.body.rows)) fail(400, "bad_rows", "rows must be an array");
     if (c.body.rows.length > LIMITS.importRows) fail(400, "bad_rows", `At most ${LIMITS.importRows} rows per import.`);
-    let added = [];
-    const res = await mutate(c, MANAGE, (doc, me, today) => {
+    // Members: each row becomes an invite, the same record as POST /invites. Nobody joins or enters an
+    // account index until they accept it themselves. Subscriptions are added directly.
+    return mutate(c, MANAGE, (doc, me, today) => {
       const skipped = [];
-      added = [];
-      const net = doc.business.network;
+      const added = [];
+      const fresh = []; // [code, invite] pointers to write once this version of the document is saved
+      if (what === "members") liveInvites(doc);
       c.body.rows.forEach((raw, row) => {
         try {
           const r = normalizeRow(what, raw);
           if (what === "members") {
-            const acct = vAccount(net, r.accountId);
-            if (doc.members.some((m) => m.accountId === acct)) throw new Error("already a member");
-            if (doc.members.length >= LIMITS.members) throw new Error("member limit reached");
-            const role = r.role ? vEnum(r.role, ROLES, "role") : "employee";
-            if (role === "owner" && me.role !== "owner") throw new Error("only an owner can add an owner");
-            const pay = r.payAmount != null ? vPay({ amount: r.payAmount, cadence: r.payCadence ?? "monthly", nextDate: r.payNextDate ?? today }) : null;
-            if (!pay && (r.payCadence || r.payNextDate)) throw new Error("payAmount is required with payCadence or payNextDate");
-            const m = { accountId: acct, name: vName(r.name), ...(vEmail(r.email) ? { email: vEmail(r.email) } : {}), role, status: "active", joinedAt: isoNow(now()), invitedBy: me.accountId, payout: r.payoutAddress ? { chain: "near", token: "USDC", address: vAccount(net, r.payoutAddress, "payoutAddress") } : null, payoutPending: null, pay };
-            doc.members.push(m);
-            added.push(m);
+            // accountId and payoutAddress columns are accepted (an export imports cleanly) but not used:
+            // the person picks their account by accepting, and their payout address when they join.
+            if (r.accountId && doc.members.some((m) => m.accountId === r.accountId)) throw new Error("already a member");
+            if (doc.invites.length >= LIMITS.invites) throw new Error(`at most ${LIMITS.invites} open invites`);
+            const inv = makeInvite({ name: r.name, email: r.email, role: r.role ?? "employee", payAmount: r.payAmount, payCadence: r.payCadence, payNextDate: r.payNextDate }, me, doc.business.id);
+            const same = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
+            if (doc.invites.some((i) => same(i.name, inv.name) && same(i.email, inv.email))) throw new Error("already invited");
+            const code = newCode();
+            doc.invites.push({ code, ...inv });
+            fresh.push([code, inv]);
+            added.push({ name: inv.name, role: inv.role, code, url: inviteUrl(c, code) });
           } else {
             if (r.status && r.status !== "active") throw new Error(`status is ${String(r.status).slice(0, 20)}`);
             delete r.status;
@@ -887,18 +909,16 @@ export function createWorkspaceApi(opts = {}) {
             added.push(s);
           }
         } catch (e) {
-          if (e.status && e.status !== 400) throw e;
+          if (e.status && e.status !== 400 && e.status !== 403) throw e;
           skipped.push({ row, reason: e.message });
         }
       });
-      if (added.length) log(doc, me.accountId, `import.${what}`, `Imported ${plural(added.length, what === "members" ? "member" : "subscription")}${skipped.length ? `, skipped ${skipped.length}` : ""}`, now());
-      return { added: added.length, skipped };
+      if (added.length) log(doc, me.accountId, `import.${what}`, what === "members" ? `Invited ${plural(added.length, "person")} by import${skipped.length ? `, skipped ${skipped.length}` : ""}` : `Imported ${plural(added.length, "subscription")}${skipped.length ? `, skipped ${skipped.length}` : ""}`, now());
+      return {
+        out: what === "members" ? { added, skipped } : { added: added.length, skipped },
+        after: fresh.length ? () => Promise.all(fresh.map(([code, inv]) => putPointer(code, inv))) : null,
+      };
     });
-    if (what === "members") {
-      const doc = await loadBiz(c.params.id);
-      await Promise.all(added.map((m) => indexSet(doc.business.network, m.accountId, doc.business.id, m.role)));
-    }
-    return res;
   });
   route("POST", "v1/biz/:id/ask", (c) => read(c, null, (doc, me, today) => {
     strictKeys(c.body, ["question"]);
@@ -919,14 +939,14 @@ export function createWorkspaceApi(opts = {}) {
     return pathHit ? "method" : null;
   }
 
-  async function handle({ method, path, query, headers = {}, body, origin = "" }) {
+  async function handle({ method, path, query, headers = {}, body, origin = "", ip = null }) {
     try {
       let segs;
       try { segs = String(path || "").split("/").filter(Boolean).map(decodeURIComponent); } catch { fail(404, "not_found", "Not found."); }
       const m = match(method, segs);
       if (m === "method") fail(405, "method_not_allowed", "Method not allowed.");
       if (!m) fail(404, "not_found", "Not found.");
-      const ctx = { params: m.params, body: body ?? (method === "GET" || method === "DELETE" ? null : {}), query: query ?? new URLSearchParams(), origin };
+      const ctx = { params: m.params, body: body ?? (method === "GET" || method === "DELETE" ? null : {}), query: query ?? new URLSearchParams(), origin, ip };
       if (m.r.auth) {
         const h = String(headers.authorization || headers.Authorization || "");
         const s = /^Bearer\s+(\S+)$/i.test(h) ? readSession(h.replace(/^Bearer\s+/i, ""), getSecret(), now()) : null;
@@ -992,7 +1012,9 @@ export function nodeHandler(api, prefix) {
       const body = req.method === "GET" || req.method === "HEAD" ? null : await readJson(req);
       const proto = String(req.headers["x-forwarded-proto"] || (/^(localhost|127\.0\.0\.1)(:|$)/.test(String(req.headers.host)) ? "http" : "https")).split(",")[0];
       const host = String(req.headers["x-forwarded-host"] || req.headers.host || "takara-ai.vercel.app").split(",")[0];
-      out = await api.handle({ method: req.method, path: kind + rest, query: url.searchParams, headers: req.headers, body, origin: `${proto}://${host}` });
+      // Client IP: the first x-forwarded-for hop (set by Vercel's edge), else the socket peer.
+      const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || String(req.headers["x-real-ip"] || "").trim() || req.socket?.remoteAddress || "unknown";
+      out = await api.handle({ method: req.method, path: kind + rest, query: url.searchParams, headers: req.headers, body, origin: `${proto}://${host}`, ip });
     } catch (e) {
       out = e.status && e.code ? { status: e.status, json: { error: e.code, message: e.message } } : { status: 400, json: { error: "bad_json", message: "Body must be JSON." } };
     }

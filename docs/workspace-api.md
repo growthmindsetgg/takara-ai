@@ -173,14 +173,16 @@ These are changes from the contract above. Routes and record shapes are unchange
    - A lost race re-reads and retries up to 6 times, then returns 409 `busy`.
    - A single-use nonce is read, then deleted with its ETag, so a replayed verify loses the delete.
    - Blob returns a weak ETag (`W/"..."`) on compressed reads, and the driver strips the `W/` before `ifMatch`.
-5. **Rate limit.** The limit is 60 writes per account per minute, kept in memory per serverless instance, not in the store. Going over returns **429** `rate_limited`.
+5. **Rate limits.** Both are kept in memory per serverless instance, not in the store. Going over either returns **429** `rate_limited`.
+   - 60 writes per account per minute.
+   - `POST /api/auth/challenge` allows 20 per client IP per minute. The IP is the first `x-forwarded-for` hop, else the socket peer.
 6. **Status codes beyond the list above:**
 
    | Status | Code | When |
    |---|---|---|
    | 201 | | `POST /biz`, `/invites`, `/invites/:code/accept`, `/subs`, `/bills` |
    | 405 | `method_not_allowed` | Known path, wrong method |
-   | 429 | `rate_limited` | Over the write limit |
+   | 429 | `rate_limited` | Over the write limit or the challenge limit |
    | 502 | `chain_unreachable` | RPC down during sign-in |
    | 500 | `not_configured` | Production without `TAKARA_SESSION_SECRET` or `BLOB_READ_WRITE_TOKEN` |
    | 500 | `store_unreadable` | A document can't be decrypted |
@@ -225,9 +227,12 @@ These are changes from the contract above. Routes and record shapes are unchange
     - Column names are matched loosely, ignoring case, spaces and punctuation: `Start Date` is `startDate`, and `Account ID` is `accountId`.
     - Columns from an export that don't apply are ignored: `id`, `status`, `joinedAt` and the like.
     - Sub rows with a status other than `active`, and duplicates (same vendor, amount and cadence as an active sub), are skipped.
-    - Member rows add the account directly, which also updates its account index. The member then sees the business at their next sign-in, with no invite.
-    - The default role is `employee`. Only an owner can import an owner.
-    - Admin-imported payout addresses apply directly.
+    - **Member rows become invites**, the same record as `POST /invites` (`name, email, role, payAmount, payCadence, payNextDate`, 7-day expiry). This was decided on 2026-11-28.
+      - Nobody joins the business or enters an account index until they accept their invite themselves.
+      - The response is `{added: [{name, role, code, url}], skipped: [{row, reason}]}`. A subscription import still returns `{added: <count>, skipped}`.
+      - `accountId` and `payoutAddress` columns are accepted, so an exported CSV imports cleanly, but not used. The person picks their account by accepting, and their payout address when they join.
+      - A row is skipped when its `accountId` is already a member, when an open invite has the same name and email (case-insensitive), or once the 100 open invites are used up.
+      - The default role is `employee`. An owner row from a non-owner is skipped with "Only an owner can invite an owner.", and the rest of the import goes ahead.
     - At most 500 rows per import.
 13. **Limits:**
 
@@ -257,17 +262,14 @@ These are changes from the contract above. Routes and record shapes are unchange
 - **Optional variables:**
   - `TAKARA_APP_URL`, the invite link base.
   - `TAKARA_WS_PREFIX`, a Blob namespace. It defaults to empty on a deployed function and `dev/` elsewhere.
+  - `TAKARA_AUTH_RECIPIENT`.
 - **How "deployed" is detected:** `VERCEL_ENV` is production or preview, or `VERCEL=1`, or `VERCEL_REGION` is set to a real region. `vercel dev` sets `VERCEL_REGION=dev1` and counts as local.
   - **Check after the first deploy:** the first sign-in's nonce document must appear under `ws/nonce/`, not `dev/ws/nonce/`.
-  - `TAKARA_AUTH_RECIPIENT`.
 - `platform/package.json` now depends on `@vercel/blob@2.9.0` (lockfile in `platform/package-lock.json`). Vercel installs it on build.
 - `platform/vercel.json` rewrites `/api/v1/(.*)` to `/api/v1?path=$1`. The router accepts either the original path or `?path=`.
 
 ### Open decisions and known gaps
 
-- **Member import adds accounts without their consent.** An owner or admin can add any account by id. A stranger could fill someone's account index up to the 50-business cap, which blocks that person's `POST /biz`. They could also add the gate's account A to a business, which the gate counts as a FAIL. Options:
-  - Import creates invites instead.
-  - Imported members start as pending until they accept.
-  - Drop the per-account cap for imported memberships.
-- **`/api/auth/challenge` is unauthenticated.** Every call writes one small Blob document, which Blob deletes about a day after it expires. There is no per-IP limit.
+- **Resolved 2026-11-28:** member import creates invites (Deviations 12), and `/api/auth/challenge` is limited to 20 per IP per minute (Deviations 5).
+- **The challenge limit is per instance.** Traffic spread over many serverless instances, or over many IPs, can exceed it. Each challenge still writes one small Blob document, which Blob deletes about a day after it expires.
 - **Dependency audit.** `npm audit` reports a high-severity zod advisory (GHSA-mrhx-c7xc-m3w5) through `@vercel/oidc`, a dependency of `@vercel/blob@2.9.0`. Our code doesn't use that OIDC path; the store authenticates with `BLOB_READ_WRITE_TOKEN`.
