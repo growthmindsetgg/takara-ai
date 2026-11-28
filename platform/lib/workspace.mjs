@@ -129,6 +129,8 @@ const vEmail = (v) => {
 };
 const vTz = (v) => canonicalTz(v) ?? fail(400, "bad_timezone", "timezone must be an IANA time zone, for example Europe/Berlin");
 const vCountry = (v) => vText(v, "country", 56);
+// Emergency fund goal, in days of planned costs: a whole number 0 to 730. null or 0 clears it. Numbers only, so [30] or "30" is refused.
+const vReserveDays = (v) => (v === null ? null : typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 730 ? v : fail(400, "bad_reserveTargetDays", "reserveTargetDays must be a whole number of days from 0 to 730, or null"));
 const vRemind = (v) => (v == null || v === "" ? 7 : Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 90 ? Number(v) : fail(400, "bad_remindDays", "remindDays must be a whole number from 0 to 90"));
 const vTx = (v) => {
   if (v == null || v === "") return null;
@@ -616,11 +618,12 @@ export function createWorkspaceApi(opts = {}) {
     return { business: bizOut(doc.business, me.role), me: memberOut(me, today), counts };
   }));
   route("PATCH", "v1/biz/:id", (c) => mutate(c, MANAGE, (doc, me) => {
-    strictKeys(c.body, ["name", "timezone", "country"]);
+    strictKeys(c.body, ["name", "timezone", "country", "reserveTargetDays"]);
     const b = doc.business;
     if (c.body.name !== undefined) b.name = vName(c.body.name);
     if (c.body.timezone !== undefined) b.timezone = vTz(c.body.timezone);
     if (c.body.country !== undefined) { const v = vCountry(c.body.country); if (v) b.country = v; else delete b.country; }
+    if (c.body.reserveTargetDays !== undefined) { const v = vReserveDays(c.body.reserveTargetDays); if (v) b.reserveTargetDays = v; else delete b.reserveTargetDays; }
     log(doc, me.accountId, "biz.update", `Updated business settings`, now());
     return b;
   }));

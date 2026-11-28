@@ -800,3 +800,26 @@ test("with nobody else able to approve, an owner decides", async () => {
   assert.equal(ok.status, 200);
   assert.equal(ok.body.payout.address, "alice-2.near");
 });
+
+test("emergency fund goal: owners and admins set reserveTargetDays 0 to 730; null or 0 clears it", async () => {
+  const env = setup();
+  const { A, D, S, E, id } = await team(env);
+  const B = `v1/biz/${id}`;
+  const created = (await call(env.api, "GET", B, { token: A })).body.business;
+  assert.equal("reserveTargetDays" in created, false, "no goal until an owner sets one");
+  assert.equal((await call(env.api, "PATCH", B, { token: A, body: { reserveTargetDays: 90 } })).body.reserveTargetDays, 90);
+  assert.equal((await call(env.api, "GET", B, { token: S })).body.business.reserveTargetDays, 90, "a signer reads it");
+  assert.equal((await call(env.api, "PATCH", B, { token: D, body: { reserveTargetDays: 730 } })).body.reserveTargetDays, 730, "an admin may set it");
+  for (const bad of [-1, 731, 30.5, "30", [30], { d: 30 }, true, Number.NaN]) {
+    const r = await call(env.api, "PATCH", B, { token: A, body: { reserveTargetDays: bad } });
+    assert.equal(r.status, 400, JSON.stringify(bad));
+    assert.equal(r.body.error, "bad_reserveTargetDays");
+  }
+  assert.equal((await call(env.api, "PATCH", B, { token: S, body: { reserveTargetDays: 10 } })).status, 403, "a signer can't change it");
+  assert.equal((await call(env.api, "PATCH", B, { token: E, body: { reserveTargetDays: 10 } })).status, 403, "an employee can't change it");
+  assert.equal("reserveTargetDays" in (await call(env.api, "GET", B, { token: E })).body.business, false, "an employee doesn't see it");
+  assert.equal("reserveTargetDays" in (await call(env.api, "PATCH", B, { token: A, body: { reserveTargetDays: 0 } })).body, false, "0 clears it");
+  await call(env.api, "PATCH", B, { token: A, body: { reserveTargetDays: 60 } });
+  assert.equal("reserveTargetDays" in (await call(env.api, "PATCH", B, { token: A, body: { reserveTargetDays: null } })).body, false, "null clears it");
+  assert.equal((await call(env.api, "PATCH", B, { token: A, body: { name: "Acme 2" } })).body.name, "Acme 2", "other fields still patch alone");
+});

@@ -6,7 +6,7 @@
 // engine report; no model writes a number. Times are emitted as ISO strings so the app renders
 // them in the reader's own time zone.
 //
-//   spendable = treasury balance − settled (settled_outflow) − reserved
+//   spendable (free to spend) = treasury balance − settled (settled_outflow) − reserved (set aside)
 //
 // "Settled" wording follows deps.settleMovesTokens (one flag, scripts/lib/networks.mjs): when false,
 // settlement releases the escrow, burns the nonce and emits a receipt, but no tokens move.
@@ -45,7 +45,7 @@ function billPhrase(c, sym) {
   if (k === "subscription") return `${nm}’s ${amt} subscription bill`;
   return `${nm}’s ${amt} invoice`;
 }
-const STATE_WORD = { claimed: "not reserved yet", accepted: "reserved", settled: "settled on the ledger", closed: "closed" };
+const STATE_WORD = { claimed: "not set aside yet", accepted: "set aside", settled: "settled on the ledger", closed: "closed" };
 /** One honest line about what settlement does on this network. */
 const settleNote = (deps) => deps.settleMovesTokens ? "Each settlement sends the USDC from the treasury to the payee on chain."
   : deps.network === "mainnet" ? "On mainnet settlement records the payment; it doesn’t send the USDC yet."
@@ -61,7 +61,7 @@ export function dedupeDecisions(list) {
 /** The reconciled equation, the same one the app and the product page show. */
 export function equation(f, sym = "USDC") {
   const bal = Number(f.treasury_balance), paid = Number(f.settled_outflow) || 0, res = Number(f.reserved) || 0, sp = Number(f.spendable);
-  return `${n(bal)} in treasury${paid ? ` − ${n(paid)} settled` : ""} − ${n(res)} reserved = ${n(sp)} ${sym} spendable`;
+  return `${n(bal)} in treasury${paid ? ` − ${n(paid)} settled` : ""} − ${n(res)} set aside = ${n(sp)} ${sym} free to spend`;
 }
 
 const REFUSAL_PLAIN = {
@@ -151,17 +151,17 @@ export async function answer(q, deps) {
     if (v && v.reason === "would_break_commitments") {
       const detail = v.detail ? await deps.openSealed(v.detail).catch(() => null) : null;
       const blockers = (v.blocking || []).map((id) => byId[String(id)]).filter(Boolean).map((c) => `${payeeName(c)} (${n(c.amount)} ${sym}, ${dueTxt(c)})`);
-      const lines = [`${cap(billPhrase(bill, sym))} was blocked on ${new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC because paying it would have broken money reserved for ${list(blockers) || "other bills"}.`];
+      const lines = [`${cap(billPhrase(bill, sym))} was blocked on ${new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC because paying it would have broken money set aside for ${list(blockers) || "other bills"}.`];
       if (detail && detail.shortfall) lines.push(`Only ${n(detail.spendable)} ${sym} was spendable then, ${n(detail.shortfall)} ${sym} short.`);
       if (bill.state === "settled") lines.push(`It went through later, after the treasury was topped up, and is now settled on the ledger.`);
-      else if (bill.state === "accepted") lines.push(`It has since been accepted and its money is reserved.`);
+      else if (bill.state === "accepted") lines.push(`It has since been accepted and its money is set aside.`);
       return { answer: lines.join(" "), reason: v.reason, sources: src };
     }
     if ((v && v.reason === "needs_signer_acceptance") || (bill && bill.state === "claimed" && bill.new_vendor_over_limit)) {
       const lim = pol ? `${n(pol.max_auto_pay)} ${sym}` : "the auto-pay";
       const after = sp - Number(bill.amount);
       const why = bill.new_vendor_over_limit || String(bill.vendor_id || "").startsWith("new:") ? `It is the first bill from ${payeeName(bill)} and it is above your ${lim} auto-pay limit` : `It is above your ${lim} auto-pay limit`;
-      return { answer: `${cap(billPhrase(bill, sym))}, ${dueTxt(bill)}, is waiting on a Signer. ${why}, so ${AG} can’t accept it on its own. Nothing is reserved until a Signer approves it in Approvals. ${after < 0 ? `Approving it today would leave ${n(after)} ${sym} spendable (${n(sp)} − ${n(bill.amount)}), so the treasury needs more funds first.` : `Approving it leaves ${n(after)} ${sym} spendable.`}`, link: { href: "#/approvals", text: "Open Approvals" }, sources: src };
+      return { answer: `${cap(billPhrase(bill, sym))}, ${dueTxt(bill)}, is waiting on a Signer. ${why}, so ${AG} can’t accept it on its own. Nothing is set aside until a Signer approves it in Approvals. ${after < 0 ? `Approving it today would leave ${n(after)} ${sym} spendable (${n(sp)} − ${n(bill.amount)}), so the treasury needs more funds first.` : `Approving it leaves ${n(after)} ${sym} spendable.`}`, link: { href: "#/approvals", text: "Open Approvals" }, sources: src };
     }
     if ((v && (v.reason === "vendor_change_cooling_off" || v.reason === "vendor_destination_mismatch")) || (bill && bill.proposed_destination)) {
       const changes = await deps.vendorChanges().catch(() => []);
@@ -172,7 +172,7 @@ export async function answer(q, deps) {
       return { answer: `${cap(billPhrase(bill, sym))}, ${dueTxt(bill)}, is held. Its invoice asked to pay ${bill.proposed_destination || "a new account"} instead of ${bill.destination}, the address on file. ${tail}`, sources: src };
     }
     if (v && v.reason === "below_min_runway" && bill) {
-      const later = bill.state === "settled" ? " A Signer then accepted it, and it is now settled on the ledger." : bill.state === "accepted" ? " A Signer then accepted it, so its money is reserved." : " It waits for a Signer.";
+      const later = bill.state === "settled" ? " A Signer then accepted it, and it is now settled on the ledger." : bill.state === "accepted" ? " A Signer then accepted it, so its money is set aside." : " It waits for a Signer.";
       return { answer: `${cap(billPhrase(bill, sym))} wasn’t accepted automatically at ${iso(at)}: ${REFUSAL_PLAIN.below_min_runway}${pol ? ` of ${pol.min_runway_days} days` : ""}.${later}`, reason: v.reason, sources: src };
     }
     if (v && REFUSAL_PLAIN[v.reason]) {
@@ -181,7 +181,7 @@ export async function answer(q, deps) {
     }
     if (!bill) return { answer: `A document was refused${at ? ` at ${iso(at)}` : ""}: ${String((v && v.reason) || "refused").replace(/_/g, " ")}. No bill was created.`, sources: src };
     if (bill && bill.state === "claimed") {
-      return { answer: `${cap(billPhrase(bill, sym))}, ${dueTxt(bill)}, is waiting for ${AG}’s policy check, which accepts it within policy or refuses it with a reason. Nobody needs to act.${bill.injection_flagged ? " Its text contained instructions for the agent; they were ignored." : ""} Nothing is reserved yet.`, sources: engine };
+      return { answer: `${cap(billPhrase(bill, sym))}, ${dueTxt(bill)}, is waiting for ${AG}’s policy check, which accepts it within policy or refuses it with a reason. Nobody needs to act.${bill.injection_flagged ? " Its text contained instructions for the agent; they were ignored." : ""} Nothing is set aside yet.`, sources: engine };
     }
     return { answer: `${cap(billPhrase(bill, sym))} isn’t blocked: it is ${STATE_WORD[bill.state] || bill.state}.`, sources: engine };
   }
@@ -197,7 +197,7 @@ export async function answer(q, deps) {
     if (!items.length) return { answer: `Nothing recurring is due in ${month}.`, sources: engine };
     const left = items.filter((c) => c.state !== "settled"), leftSum = left.reduce((a, c) => a + Number(c.amount), 0);
     const allRes = left.every((c) => c.state === "accepted");
-    return { answer: `In ${month}: ${items.map((c) => `${payeeName(c)}${kindOf(c) === "payroll" && !/payroll/i.test(payeeName(c)) ? " (payroll)" : ""}, ${n(c.amount)} ${sym} on ${day(c.due_day)}, ${STATE_WORD[c.state] || c.state}`).join("; ")}. ${leftSum ? `${n(leftSum)} ${sym} is still to pay, ${allRes ? "all of it already reserved" : "not all of it reserved yet"}.` : "All of it is already paid."}`, sources: engine };
+    return { answer: `In ${month}: ${items.map((c) => `${payeeName(c)}${kindOf(c) === "payroll" && !/payroll/i.test(payeeName(c)) ? " (payroll)" : ""}, ${n(c.amount)} ${sym} on ${day(c.due_day)}, ${STATE_WORD[c.state] || c.state}`).join("; ")}. ${leftSum ? `${n(leftSum)} ${sym} is still to pay, ${allRes ? "all of it already set aside" : "not all of it set aside yet"}.` : "All of it is already paid."}`, sources: engine };
   }
 
   // ---------- can we afford a contractor
@@ -216,10 +216,10 @@ export async function answer(q, deps) {
     return { answer: `${lead}Runway would fall from ${f.runway_days ?? "n/a"} days to ${next} days${vs}. A contractor at ${n(amt)} ${sym} a ${per} adds about ${n(daily)} ${sym} a day to the ${n(burn)} ${sym} a day your recurring bills already cost.${first} Today: ${equation(f, sym)}.`, figures: f, sources: [{ query: "runway = (treasury balance − settled) / (daily recurring bills + new daily cost)" }] };
   }
 
-  // ---------- what is reserved
+  // ---------- what is set aside
   if (/reserv|envelope|set aside/.test(text)) {
     const acc = open.filter((c) => c.state === "accepted").sort((a, b) => (a.priority === "critical" ? -1 : 0) - (b.priority === "critical" ? -1 : 0) || a.due_day - b.due_day);
-    if (!acc.length) return { answer: `Nothing is reserved. Spendable: ${equation(f, sym)}.`, figures: f, sources: engine };
+    if (!acc.length) return { answer: `Nothing is set aside. Free to spend: ${equation(f, sym)}.`, figures: f, sources: engine };
     const chg = acc.some((c) => c.vendor_change === "approved_cooling_off") ? await deps.vendorChanges().catch(() => []) : [];
     const coolTxt = (c) => {
       if (c.vendor_change !== "approved_cooling_off") return "";
@@ -227,7 +227,7 @@ export async function answer(q, deps) {
       const e = dec != null && pol ? dec + pol.cooling_off_hours * 3600000 : null;
       return e != null && e <= nowMs ? ", new payout address approved and its cooling-off is over" : `, frozen until its cooling-off ends${e ? ` at ${iso(e)}` : ""}`;
     };
-    return { answer: `${n(f.reserved)} ${sym} is reserved in ${acc.length} envelope${acc.length === 1 ? "" : "s"}: ${acc.map((c) => `${payeeName(c)} ${n(c.amount)} ${sym} (${dueTxt(c)}${coolTxt(c)})`).join("; ")}. Reserved money can’t be spent on anything else. ${equation(f, sym)}.`, figures: f, sources: engine };
+    return { answer: `${n(f.reserved)} ${sym} is set aside in ${acc.length} envelope${acc.length === 1 ? "" : "s"}: ${acc.map((c) => `${payeeName(c)} ${n(c.amount)} ${sym} (${dueTxt(c)}${coolTxt(c)})`).join("; ")}. Money set aside can’t be spent on anything else. ${equation(f, sym)}.`, figures: f, sources: engine };
   }
 
   // ---------- what is spendable
@@ -253,7 +253,7 @@ export async function answer(q, deps) {
 
   // ---------- list bills
   if (/commitment|bills?\b|invoice|list|pending|claimed|accepted|what.*due/.test(text)) {
-    const groups = [["Waiting", (c) => c.state === "claimed"], ["Reserved", (c) => c.state === "accepted"], ["Settled on the ledger", (c) => c.state === "settled"]];
+    const groups = [["Waiting", (c) => c.state === "claimed"], ["Set aside", (c) => c.state === "accepted"], ["Settled on the ledger", (c) => c.state === "settled"]];
     const lines = groups.map(([label, fn]) => {
       const g = new Map();
       for (const c of open.filter(fn).sort((a, b) => (a.due_day || 1e9) - (b.due_day || 1e9) || a.id - b.id)) { const k = `${payeeName(c)}|${c.amount}|${c.due_day}`; g.set(k, { c, x: (g.get(k)?.x || 0) + 1 }); }

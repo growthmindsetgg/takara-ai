@@ -51,6 +51,7 @@ Workspace data is private and stays off the public chain.
 
 ```
 Business     { id, name, network, country?, currency:"USDC", timezone (IANA, default "UTC"), createdAt, createdBy,
+               reserveTargetDays?,   // emergency fund goal set by an owner or admin: whole days of planned costs, 1 to 730
                treasury: null | { contract, linkedAt, linkedBy } }
 Member       { accountId, name, email?, role, status: "active", joinedAt, invitedBy?,
                payout: { chain:"near", token:"USDC", address } | null,
@@ -67,6 +68,7 @@ Activity     { at, actor, action, summary }
 - **Advancing a due date** keeps the anchor day: a subscription that started on Jan 31 falls due Feb 28, then Mar 31.
 - `nextDueDate` advances when a cycle is marked paid. A subscription past `endDate` counts as ended.
 - **Amounts** are decimal strings with up to 6 decimals.
+- **`reserveTargetDays`** is optional and is never set on create. PATCH takes a JSON whole number from 0 to 730; `0` or `null` removes the goal. Strings, fractions and arrays get `400 bad_reserveTargetDays`. The Treasury page compares it with how many days of the next 30 days' planned costs the treasury balance covers. Takara never computes the goal itself. An employee's view of the business leaves it out.
 
 ## Routes
 
@@ -78,7 +80,7 @@ POST   /api/auth/verify
 GET    /api/v1/me                                 → { accountId, network, memberships:[{bizId, name, role}] }
 POST   /api/v1/biz            {name, timezone?, country?}  → Business (caller = owner)
 GET    /api/v1/biz/:id                            → { business, me: Member, counts }
-PATCH  /api/v1/biz/:id        {name?, timezone?, country?}  (owner/admin)
+PATCH  /api/v1/biz/:id        {name?, timezone?, country?, reserveTargetDays?}  (owner/admin)
 DELETE /api/v1/biz/:id                            (owner)
 POST   /api/v1/biz/:id/treasury {contract}        (owner) verifies on chain caller ∈ owners → links
 DELETE /api/v1/biz/:id/treasury                   (owner)

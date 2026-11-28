@@ -554,6 +554,50 @@ textarea.txt { min-height: 72px; resize: vertical; }
 .txconfirm .rsn { color: var(--ink); }
 .txargs { margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); font: var(--t-12)/16px var(--f-mono); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .txwarn { padding: 8px 12px; border-radius: 6px; background: var(--surface); color: var(--wait); font-size: var(--t-13); line-height: 18px; }
+/* treasury portfolio: four headline figures, the allocation bar, set-aside rows (docs/treasury-research.md §2) */
+.figs.f4 { border-top: 0; }
+@media (min-width: 1280px) { .figs.f4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fig-v.bad { color: var(--bad); }
+.fig-n { margin-top: 6px; font-size: var(--t-13); line-height: 18px; color: var(--ink-2); }
+.tr-eq { padding: 16px 24px; border-top: 1px solid var(--line); }
+.alloc { display: flex; gap: 3px; height: 40px; }
+.alloc.over { outline: 2px solid var(--bad); outline-offset: 3px; border-radius: 8px; }
+.alloc a { min-width: 8px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px; overflow: hidden; white-space: nowrap; font: 500 var(--t-12)/16px var(--f-mono); color: var(--on-brand); transition: opacity var(--hover) var(--ease); }
+.alloc a:hover { text-decoration: none; color: var(--on-brand); opacity: .85; }
+.alloc a.dim { opacity: .35; }
+.alloc a[aria-current] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.alloc .a-paid, .alloc-leg .a-paid { background: var(--paid); }
+.alloc a.a-paid { color: var(--ink-2); }
+.alloc .a-team, .alloc-leg .a-team { background: var(--env); }
+.alloc .a-bills, .alloc-leg .a-bills { background-color: var(--env); background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.2) 5px 8px); }
+.alloc .a-free, .alloc-leg .a-free { background: var(--spend); box-shadow: inset 0 0 0 1.5px var(--brand); }
+.alloc a.a-free { color: var(--brand-deep); }
+.alloc-leg a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.alloc-leg a:hover { color: var(--ink); }
+.alloc-leg a[aria-current] { color: var(--ink); font-weight: 500; }
+.alloc-leg .short { color: var(--bad); font-weight: 500; }
+.tr-cush { margin-top: 16px; color: var(--ink-2); max-width: 72ch; }
+.hold { overflow-wrap: anywhere; }
+.tr-cush b, .hold b, .goal b { font-weight: 500; color: var(--ink); }
+.trfilt { font-size: var(--t-13); color: var(--ink-2); }
+.trl { padding: 4px 0 8px; }
+.trr { padding: 12px 24px; border-top: 1px solid var(--line); min-width: 0; }
+.trr:first-child { border-top: 0; }
+.trr-1 { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
+.trn { font-weight: 500; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+a.trn:hover { color: var(--brand-deep); }
+.trr-m { margin-top: 2px; font-size: var(--t-13); line-height: 18px; color: var(--muted); }
+.trr-if { margin-top: 4px; font-size: var(--t-13); line-height: 18px; color: var(--ink-2); }
+.trr-if.bad { color: var(--bad); }
+.trr .txa.compact { margin-top: 8px; }
+.trmore { padding: 0 24px 16px; }
+.trh { margin: 0; padding: 12px 24px 0; }
+.trseal { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; }
+.trseal svg { flex: none; margin-top: 2px; color: var(--muted); }
+.meter { height: 8px; margin-top: 12px; border-radius: 4px; background: var(--sunken-2); overflow: hidden; }
+.meter > span { display: block; height: 100%; border-radius: 4px; background: var(--brand); }
+.goal .fig-c { margin-top: 8px; }
+@media (max-width: 767px) { .trr { padding: 12px 16px; } .tr-eq { padding: 12px 16px; } .trmore { padding: 0 16px 12px; } .trh { padding: 12px 16px 0; } }
 .txres { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--t-14); line-height: 20px; color: var(--ink-2); }
 .txres:empty { display: none; }
 .txres > svg { margin-top: 3px; }
@@ -1275,6 +1319,7 @@ const IC = {
   tx: (s = 14) => SV('<path d="M7 13l6-6M8 6.5h5.5V12"/>', s),
   down: (s = 14) => SV('<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>', s),
   plus: (s = 14) => SV('<path d="M10 4v12M4 10h12"/>', s),
+  treasury: (s) => SV('<rect x="2.5" y="3.5" width="15" height="12.5" rx="2"/><circle cx="10" cy="9.75" r="2.9"/><path d="M10 6.85V5.5M10 14v-1.35M5.5 16v1.5M14.5 16v1.5"/>', s),
   wallet: (s = 16) => SV('<rect x="2.5" y="5" width="15" height="11" rx="2"/><path d="M2.5 8h15"/><path d="M5 5V4.5A1.5 1.5 0 0 1 6.5 3h8"/><circle cx="14" cy="12" r=".9" fill="currentColor"/>', s),
 };
 
@@ -1336,8 +1381,9 @@ const chevA = () => IC.chev(12);
 const dayOfIso = (iso) => Math.floor(Date.parse(iso) / DAY);
 
 /* ================================================================== data */
-const EP = { report: "/api/owner/report", public: "/api/public", decisions: "/api/decisions", policy: "/api/policy/current" };
-const ERR_TITLE = { report: "Couldn’t load the owner report.", get public() { return `Couldn’t read the treasury from ${netName()}.`; }, decisions: "Couldn’t load recorded decisions.", policy: "Couldn’t load the current policy." };
+// "chain" is not a server route: the browser reads the treasury's get_config straight from the RPC (asset, max payout).
+const EP = { report: "/api/owner/report", public: "/api/public", decisions: "/api/decisions", policy: "/api/policy/current", chain: null };
+const ERR_TITLE = { report: "Couldn’t load the owner report.", get public() { return `Couldn’t read the treasury from ${netName()}.`; }, decisions: "Couldn’t load recorded decisions.", policy: "Couldn’t load the current policy.", get chain() { return `Couldn’t read the treasury’s settings from ${netName()}.`; } };
 const S = {}; for (const k in EP) S[k] = { status: "idle", data: null, error: null };
 let M = null; // derived model cache
 let lastUpdated = null;
@@ -1364,12 +1410,13 @@ async function load(k, { quiet = false } = {}) {
   S[k].status = had ? "refreshing" : "loading"; S[k].error = null;
   if (!had) refreshSections(k);
   try {
-    try { S[k].data = await api(EP[k]); }
+    const get = () => (k === "chain" ? wsTreasuryRead(TREASURY_ID()) : api(EP[k]));
+    try { S[k].data = await get(); }
     catch (first) {
       // parallel loads can trip the public RPC's rate limit: retry a server or network failure once
-      if (!(first.status === 0 || first.status >= 500) || /within a minute/.test(first.message)) throw first;
+      if (!(first.status === 0 || first.status >= 500 || k === "chain") || /within a minute/.test(first.message)) throw first;
       await new Promise((ok) => setTimeout(ok, 900 + Math.random() * 900));
-      S[k].data = await api(EP[k]);
+      S[k].data = await get();
     }
     S[k].status = "ok";
   } catch (e) {
@@ -1507,8 +1554,8 @@ function model() {
     if (c.state === "settled" || c.state === "closed") w = null;
     else if (c.vendor_change === "suspended_destination_mismatch") w = { who: "signer", task: "approve or reject the new payout destination", since: b.change && b.change.requested_at ? nsToMs(b.change.requested_at) : null };
     else if (c.vendor_change === "approved_cooling_off" && !b.coolEnded) w = { who: "timer", label: "Cooling-off timer", task: b.coolingUntil == null ? "payment unlocks when the cooling-off period ends" : `payment unlocks ${fmtDateTime(b.coolingUntil)}`, since: b.change && b.change.decided_at ? nsToMs(b.change.decided_at) : null };
-    else if (c.vendor_change === "approved_cooling_off" && c.state === "claimed") w = { who: "signer", task: "accept this bill so money is reserved" };
-    else if (c.state === "claimed" && (b.flags.newOver || (pol && b.amount > pol.max_auto_pay))) w = { who: "signer", task: "accept this bill so money is reserved" };
+    else if (c.vendor_change === "approved_cooling_off" && c.state === "claimed") w = { who: "signer", task: "accept this bill so money is set aside" };
+    else if (c.state === "claimed" && (b.flags.newOver || (pol && b.amount > pol.max_auto_pay))) w = { who: "signer", task: "accept this bill so money is set aside" };
     else if (c.state === "claimed") w = { who: "policy", label: `${AGENT.name}’s check`, task: "accept within policy or refuse" };
     if (w && w.since == null) w.since = b.claimedAt;
     if (w && w.who === "signer") { w.label = "Signer"; w.labelHTML = sig.html; w.labelText = sig.text; }
@@ -1520,7 +1567,7 @@ function model() {
     else if (vc === "rejected" && c.state !== "settled") b.status = ["Change rejected", "bad"];
     else if (c.state === "claimed" && w && w.who === "signer") b.status = readOnlyLens() ? ["Needs a Signer", "wait"] : [Q_LABEL.signer, "wait"];
     else if (c.state === "claimed") b.status = [Q_LABEL.policy, "quiet"];
-    else if (c.state === "accepted") b.status = ["Reserved", "good"];
+    else if (c.state === "accepted") b.status = ["Set aside", "good"];
     else if (c.state === "settled") b.status = [SETTLED(), "paid"];
     else if (c.state === "closed") b.status = ["Closed", "quiet"];
     else b.status = ["Recorded", "quiet"];
@@ -1594,7 +1641,7 @@ function computeCaught(m) {
 }
 /* ================================================================== activity sentences */
 const REASONS = {
-  would_break_commitments: { kind: "caught", label: "Would break reserved money", s: (v, x) => ["Blocked:", h`paying ${x.bill(v.commitment_id)} would break money reserved for ${x.list(v.blocking)}.`] },
+  would_break_commitments: { kind: "caught", label: "Would break money set aside", s: (v, x) => ["Blocked:", h`paying ${x.bill(v.commitment_id)} would break money set aside for ${x.list(v.blocking)}.`] },
   below_min_runway: { kind: "caught", label: "Below runway floor", s: (v, x) => ["Blocked:", h`paying ${x.bill(v.commitment_id)} would leave less than your ${x.minRunway ? `${x.minRunway}-day runway` : "runway floor"}.`] },
   duplicate_evidence: { kind: "caught", label: "Duplicate invoice", s: (v, x) => ["Rejected a duplicate:", h`this invoice was already recorded as ${x.bill(v.original)}.`] },
   vendor_destination_mismatch: { kind: "caught", label: "Payout destination changed", s: (v, x) => { const b = x.b(v.commitment_id); return ["Frozen:", b && b.proposed ? h`an invoice for ${x.vendor(v.commitment_id)} asks to pay ${acct(b.proposed)} instead of ${acct(b.destination)}.` : h`an invoice asks to pay a different destination than the registered one.`]; } },
@@ -1797,7 +1844,7 @@ const ISSUES = [["dest", "Payout changed"], ["inject", "Instructions ignored"], 
 const issueList = (flags) => ISSUES.filter(([k]) => flags[k]).map(([, t]) => t);
 const issuesLine = (b) => { const l = issueList(b.flags); return l.length ? h`<p class="iss">${l.join(" · ")}</p>` : ""; };
 /* ---------- the reconciled money equation: shown wherever a balance appears ---------- */
-const eqText = (m) => `${numM(m.bal)} in treasury${m.paid ? ` − ${numM(m.paid)} settled` : ""} − ${numM(m.res)} reserved = ${numM(m.sp)} ${symbol()} spendable`;
+const eqText = (m) => `${numM(m.bal)} in treasury${m.paid ? ` − ${numM(m.paid)} settled` : ""} − ${numM(m.res)} set aside = ${numM(m.sp)} ${symbol()} free to spend`;
 const eqHTML = (m, style = "") => h`<p class="eq"${style ? raw(` style="${esc(style)}"`) : ""}><span><b>${numM(m.bal)}</b> in treasury</span>${m.paid ? h`<span class="op" aria-label="minus">−</span><span><b>${numM(m.paid)}</b> settled</span>` : ""}<span class="op" aria-label="minus">−</span><span><b>${numM(m.res)}</b> set aside</span><span class="op" aria-label="equals">=</span><span class="res"><b>${numM(m.sp)}</b> free to spend <span class="eq-u">${symbol()}</span></span></p>`;
 const sealedTag = () => h`<span class="sealed" title="Encrypted; readable only inside the engine's trusted execution environment">${IC.lock(12)}SEALED · TEE</span>`;
 
@@ -1854,7 +1901,7 @@ function billActions(b, where) {
   const acts = signerActs(b);
   const lead = acts.length && acts[0].method === "accept_commitment" && shortBy(b) > 0 ? addFundsBtn(b) : "";
   if (acts.length) return actionArea(`${where}-${b.sid}`, acts, { need: "signer", tryIdx: 0, oob: acts[0].method === "approve_vendor_change", compact: where === "drw", quiet: where === "card", lead, label: `${b.name}, ${moneyT(b.amount)}` });
-  if (where === "drw" && b.state === "accepted" && !b.c.vendor_change) return actionArea(`drw-${b.sid}`, [{ method: "close_commitment", args: { commitment_id: b.sid }, label: "Release reservation", tone: "secondary", reason: true }], { need: "owner", compact: true });
+  if (where === "drw" && b.state === "accepted" && !b.c.vendor_change) { const m = model(); return actionArea(`drw-${b.sid}`, [Object.assign(releaseAct(b.sid, m ? `Free to spend goes from ${moneyT(m.sp)} to ${moneyT(m.sp + b.amount)}.` : null), { reason: true })], { need: "owner", compact: true }); }
   return "";
 }
 
@@ -1865,7 +1912,7 @@ function reserveStrip(m, { highlight = null, ghost = null, small = false } = {})
   const envs = m.bills.filter((b) => b.state === "accepted").sort((a, b) => (a.c.priority === "critical" ? 0 : 1) - (b.c.priority === "critical" ? 0 : 1) || dueSort(a, b));
   const sp = Math.max(m.sp, 0);
   const animate = !small && !stripAnimated; if (!small) stripAnimated = true;
-  const aria = `${eqText(m)}. Reserved in envelopes: ${envs.map((b) => `${b.name} ${moneyT(b.amount)}`).join(", ")}; then the protected line; then ${moneyT(sp)} spendable.${ghost ? ` If accepted, ${ghost.name} ${moneyT(ghost.amount)} would need its own envelope.` : ""}`;
+  const aria = `${eqText(m)}. Set aside in envelopes: ${envs.map((b) => `${b.name} ${moneyT(b.amount)}`).join(", ")}; then the protected line; then ${moneyT(sp)} free to spend.${ghost ? ` If accepted, ${ghost.name} ${moneyT(ghost.amount)} would need its own envelope.` : ""}`;
   // Every envelope is labelled. Wide ones carry the label inside; narrow ones (container query) show it as a
   // callout under the bar with a short leader, alternating rows so neighbours never collide.
   const total = envs.reduce((a, b) => a + b.amount, 0) + (sp > 0 ? sp : 0) + (ghost ? ghost.amount : 0) || 1;
@@ -1874,7 +1921,7 @@ function reserveStrip(m, { highlight = null, ghost = null, small = false } = {})
   const co = segs.map((s, i) => { const smallSeg = s.amt / total < (small ? 0.2 : 0.14); if (smallSeg) anySmall = true; const r2 = smallSeg && alt++ % 2 === 1; return h`<span class="env-c${r2 ? " r2" : ""}${i === segs.length - 1 ? " end" : ""}" aria-hidden="true">${s.label}</span>`; });
   let k = 0;
   const bar = h`<div class="rs-bar${small ? " sm" : ""}${m.sp < 0 ? " over" : ""}${animate ? " grow" : ""}${anySmall ? " callouts" : ""}" role="img" aria-label="${aria}">
-    ${envs.map((b) => h`<span class="env${highlight && highlight !== b.sid ? " dim" : ""}" style="flex:${b.amount} 1 0" title="${b.name}: ${moneyT(b.amount)} reserved"><span class="env-l">${envLabel(b)} ${numM(b.amount)}</span>${co[k++]}</span>`)}
+    ${envs.map((b) => h`<span class="env${highlight && highlight !== b.sid ? " dim" : ""}" style="flex:${b.amount} 1 0" title="${b.name}: ${moneyT(b.amount)} set aside"><span class="env-l">${envLabel(b)} ${numM(b.amount)}</span>${co[k++]}</span>`)}
     <span class="perf" aria-hidden="true"></span>
     ${sp > 0 ? h`<span class="spendseg" style="flex:${sp} 1 0" title="Free to spend: ${moneyT(sp)}"><span class="env-l">Free ${numM(sp)}</span>${co[k++]}</span>` : h`<span class="spendseg none" style="flex:0 0 96px"><span class="env-l">Nothing free</span></span>`}
     ${ghost ? h`<span class="env ghost" style="flex:${ghost.amount} 1 0" title="If accepted: ${ghost.name} ${moneyT(ghost.amount)}"><span class="env-l">If accepted ${numM(ghost.amount)}</span>${co[k++]}</span>` : ""}
@@ -1971,7 +2018,7 @@ function refreshSections(k) { SECTIONS.filter((s) => s.deps.includes(k) || s.opt
 // Get started is listed only until all six setup steps are done.
 const NAV = [
   ["Set up", [["start", "Get started", "start"]]],
-  ["Everyday", [["overview", "Home", "overview"], ["approvals", "Approvals", "approvals"], ["money", "Money", "money"], ["alerts", "Alerts", "alerts"], ["people", "People", "people"], ["vendors", "Vendors", "vendors"]]],
+  ["Everyday", [["overview", "Home", "overview"], ["approvals", "Approvals", "approvals"], ["money", "Money", "money"], ["treasury", "Treasury", "treasury"], ["alerts", "Alerts", "alerts"], ["people", "People", "people"], ["vendors", "Vendors", "vendors"]]],
   ["More", [["policy", "Policy", "policy"], ["reports", "Reports & receipts", "reports"], ["ledger", "Public view", "ledger"]]],
 ];
 const NAV_FLAT = NAV.flatMap(([, items]) => items);
@@ -2047,7 +2094,7 @@ function computeAlerts(m) {
   const out = [];
   if (m.res > m.avail) {
     const due = m.bills.filter((b) => b.state === "accepted" && b.due).sort(dueSort)[0];
-    out.push({ key: "shortfall", tone: "bad", rule: "Shortfall predicted", s: h`<b>Shortfall:</b> reserved bills exceed available money by ${money(m.res - m.avail)}.`, amount: m.res - m.avail, deadline: due ? due.due : null, to: [OWN, MGR], action: ["Review reserved bills", "#/money?status=reserved"] });
+    out.push({ key: "shortfall", tone: "bad", rule: "Shortfall predicted", s: h`<b>Shortfall:</b> bills set aside exceed available money by ${money(m.res - m.avail)}.`, amount: m.res - m.avail, deadline: due ? due.due : null, to: [OWN, MGR], action: ["Review bills set aside", "#/money?status=reserved"] });
   } else if (m.unres > 0 && m.res + m.unres > m.avail) {
     const claimed = m.bills.filter((b) => b.state === "claimed");
     const due = claimed.filter((b) => b.due).sort(dueSort)[0];
@@ -2070,13 +2117,13 @@ function computeAlerts(m) {
     out.push({ key: `renew-${b.sid}`, tone: "wait", rule: "Renewal approaching", s: h`<b>Renewal:</b> ${b.name}, ${money(b.amount)} ${relDays(b.due)}.`, amount: b.amount, deadline: b.due, to: [MGR], action: ["View bill", `#/bills/${b.sid}`], open: `bill-${b.sid}` });
   }
   // Lower priority: renews in 14 days or less. Shown on Alerts, not counted in the badge.
-  const upcoming = subs.filter((x) => x.due > t + 7 && x.due <= t + 14).map((b) => ({ key: `soon-${b.sid}`, tone: "quiet", rule: "Renews in 14 days or less", s: h`<b>Renews soon:</b> ${b.name}, ${money(b.amount)} ${relDays(b.due)}, ${b.state === "accepted" ? "already reserved" : "not reserved yet"}.`, amount: b.amount, deadline: b.due, to: [MGR], action: ["View bill", `#/bills/${b.sid}`], open: `bill-${b.sid}` }));
+  const upcoming = subs.filter((x) => x.due > t + 7 && x.due <= t + 14).map((b) => ({ key: `soon-${b.sid}`, tone: "quiet", rule: "Renews in 14 days or less", s: h`<b>Renews soon:</b> ${b.name}, ${money(b.amount)} ${relDays(b.due)}, ${b.state === "accepted" ? "already set aside" : "not set aside yet"}.`, amount: b.amount, deadline: b.due, to: [MGR], action: ["View bill", `#/bills/${b.sid}`], open: `bill-${b.sid}` }));
   // Closed commitments, from the decision log (a closed bill leaves the owner report, so the name comes from this session when known).
   for (const d of m.decs) for (const e of d.events || []) {
     if (e.event !== "commitment_closed" || !e.data || !e.data[0]) continue;
     const cid = String(e.data[0].commitment_id), kb = m.byId[cid] || d.bill || null, at = Date.parse(d.at);
     const nm = kb ? kb.name : `Bill #${cid}`, sub = kb && (kb.mkind === "subscription" || kb.recur);
-    recent.push({ key: `closed-${cid}`, tone: "good", rule: sub ? "Subscription closed" : "Bill closed", s: h`<b>${sub ? "Subscription closed" : "Closed"}:</b> ${nm}${kb ? h`, ${money(kb.amount)}` : ""}. ${kb && kb.state === "claimed" ? "It was never reserved, and it won’t be paid." : `Its envelope is released, so it won’t be paid${sub ? " or renew" : ""}.`}`, amount: kb ? kb.amount : null, deadline: null, at, to: [OWN, MGR], action: ["See activity", "#/reports?filter=admin"] });
+    recent.push({ key: `closed-${cid}`, tone: "good", rule: sub ? "Subscription closed" : "Bill closed", s: h`<b>${sub ? "Subscription closed" : "Closed"}:</b> ${nm}${kb ? h`, ${money(kb.amount)}` : ""}. ${kb && kb.state === "claimed" ? "It was never set aside, and it won’t be paid." : `Its envelope is released, so it won’t be paid${sub ? " or renew" : ""}.`}`, amount: kb ? kb.amount : null, deadline: null, at, to: [OWN, MGR], action: ["See activity", "#/reports?filter=admin"] });
   }
   recent.sort((a, b) => (b.at || 0) - (a.at || 0));
   const settled = m.bills.filter((b) => b.state === "settled").map((b) => ({ key: `paid-${b.sid}`, tone: "good", rule: "Payment settled", s: NET.settleMovesTokens ? h`<b>Paid:</b> ${money(b.amount)} sent to ${b.name}.` : h`<b>Settled:</b> ${b.name}, ${money(b.amount)}.`, amount: b.amount, deadline: null, to: [["Payee only", b.destination]], action: ["View receipt", `#/reports?tab=receipts&r=${b.sid}`], b }));
@@ -2269,7 +2316,7 @@ function comingUp() {
   const win = open.filter((b) => b.due != null && b.due >= t && b.due <= t + 30);
   const overdue = open.filter((b) => b.due != null && b.due < t);
   let sentence = "Nothing due in the next 30 days.";
-  if (win.length) { const sum = win.reduce((a, b) => a + b.amount, 0), unres = win.filter((b) => b.state !== "accepted").reduce((a, b) => a + b.amount, 0); sentence = unres ? `${moneyT(sum)} due in 30 days, ${moneyT(unres)} not reserved yet.` : `${moneyT(sum)} due in 30 days, all reserved.`; }
+  if (win.length) { const sum = win.reduce((a, b) => a + b.amount, 0), unres = win.filter((b) => b.state !== "accepted").reduce((a, b) => a + b.amount, 0); sentence = unres ? `${moneyT(sum)} due in 30 days, ${moneyT(unres)} not set aside yet.` : `${moneyT(sum)} due in 30 days, all set aside.`; }
   const list = open.filter((b) => b.due != null).sort((a, b) => a.due - b.due || a.id - b.id).slice(0, 5);
   const MF = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
   return h`<p class="up-sum">${overdue.length ? h`<span class="od">${overdue.length} overdue.</span> ` : ""}${sentence}</p>
@@ -2306,7 +2353,7 @@ function approvalCard(b, m) {
 
 /* ---------- Money ---------- */
 const MKINDS = [["all", "All"], ["invoice", "Invoices"], ["subscription", "Subscriptions"], ["payroll", "Payroll"], ["reimbursement", "Reimbursements"]];
-const BILL_FILTERS = [["all", "All"], ["needs", Q_LABEL.signer], ["timer", Q_LABEL.timer], ["check", Q_LABEL.policy], ["reserved", "Reserved"], ["paid", "Settled"], ["flagged", "Flagged"], ["closed", "Closed"]];
+const BILL_FILTERS = [["all", "All"], ["needs", Q_LABEL.signer], ["timer", Q_LABEL.timer], ["check", Q_LABEL.policy], ["reserved", "Set aside"], ["paid", "Settled"], ["flagged", "Flagged"], ["closed", "Closed"]];
 const billFilter = (key) => ({ all: () => true, needs: (b) => !!b.waitsOn && b.waitsOn.who === "signer", timer: (b) => !!b.waitsOn && b.waitsOn.who === "timer", check: (b) => !!b.waitsOn && b.waitsOn.who === "policy", reserved: (b) => b.state === "accepted", paid: (b) => b.state === "settled", flagged: (b) => b.anyFlag, closed: (b) => b.state === "closed" })[key];
 const billSort = (a, b) => { const sa = a.state === "settled", sb = b.state === "settled"; if (sa !== sb) return sa ? 1 : -1; return (a.due == null) - (b.due == null) || (a.due || 0) - (b.due || 0) || a.id - b.id; };
 const moneyHref = (kind, status) => { const q = new URLSearchParams(); if (kind !== "all") q.set("kind", kind); if (status !== "all") q.set("status", status); const s = q.toString(); return `#/money${s ? "?" + s : ""}`; };
@@ -2330,6 +2377,76 @@ VIEWS.money = {
       ${list.length ? h`<div class="tblbox">${billTable(list, `Money, ${list.length} bills`)}${billCards(list)}</div>` : h`<div class="panel empty">${stt === "all" && kind === "all" ? "No bills yet." : "Nothing matches this filter."}</div>`}`;
   }, () => h`${skBar("480px", 40, "max-width:100%;border-radius:8px;margin-bottom:16px")}<div class="panel">${skRows(7, 56)}</div>`, "Loading money"),
 };
+/* ---------- Treasury: one balance, split into paid, set aside and free to spend (docs/treasury-research.md §2).
+   Every figure comes from the owner report; Holdings and Controls read get_config live. Release and owner actions
+   go through actionArea, signed in the owner's wallet. ---------- */
+const isTeam = (b) => b.vid === "payroll" || b.vid.startsWith("member:"); // payroll and reimbursements to team members
+const TR_SHOW = [["all", "everything"], ["paid", "Paid, not yet moved out"], ["team", "Set aside for team"], ["bills", "Set aside for bills"], ["free", "Free to spend"]];
+const trShow = (r) => (TR_SHOW.some(([k]) => k === r.params.get("show")) ? r.params.get("show") : "all");
+const trLabel = (k) => TR_SHOW.find(([x]) => x === k)[1];
+const sumAmt = (l) => Math.round(l.reduce((a, b) => a + b.amount, 0) * 1e6) / 1e6;
+const trSk = () => h`<div class="hero-in">${skBar("40%", 12)}${skBar("100%", 40, "margin-top:12px;border-radius:8px")}</div>`;
+VIEWS.treasury = {
+  title: "Treasury", h1: "Treasury",
+  desc: () => "",
+  body: (r) => h`<div class="g12">
+    <div class="c8 stack">
+      <section class="panel" aria-labelledby="tr-h"><h2 class="vh" id="tr-h">Money at a glance</h2>${sec("tr-figs", ["report"], ["policy"], trFigs, () => h`<div class="hero-in">${skBar("100%", 64)}</div>`, "Loading treasury figures")}</section>
+      <section class="panel" aria-labelledby="ta-h"><div class="panel-h"><h2 id="ta-h">How the balance is split</h2></div>${sec("tr-bar", ["report"], ["policy"], () => trAlloc(r), trSk, "Loading the split")}</section>
+      ${sec("tr-list", ["report"], ["public", "policy", "decisions"], () => trLists(r), () => h`<div class="panel">${skRows(4, 56)}</div>`, "Loading bills set aside")}
+    </div>
+    <div class="c4 stack">
+      <section class="panel" aria-labelledby="to-h"><div class="panel-h"><h2 id="to-h">Owner actions</h2>${IC.lock(16)}</div><div class="panel-b">${sec("tr-own", ["public"], ["report", "chain"], () => ownerControls(), () => skRows(2, 56), "Loading owner actions")}</div></section>
+      <section class="panel" aria-labelledby="tf-h"><div class="panel-h"><h2 id="tf-h">Add funds</h2></div><div class="panel-b">${sec("tr-fund", ["public", "chain"], [], () => addFundsArea(txCtx(), "dtf"), () => skRows(1, 56), "Loading")}</div></section>
+      <section class="panel" aria-labelledby="th-h"><div class="panel-h"><h2 id="th-h">Holdings</h2></div><div class="panel-b">${sec("tr-hold", ["public", "chain"], [], () => holdingsBody(txCtx()), () => skRows(1, 40), "Loading holdings")}</div></section>
+      <section class="panel" aria-labelledby="tc-h"><div class="panel-h"><h2 id="tc-h">Controls</h2></div><div class="panel-b">${sec("tr-ctl", ["chain"], ["policy"], () => controlsBody(S.chain.data.cfg, S.policy.data), () => skRows(4, 28), "Loading controls")}</div></section>
+    </div></div>`,
+};
+function trFigs() {
+  const m = model(), f = m.fig, neg = m.sp < 0, nAcc = m.bills.filter((b) => b.state === "accepted").length;
+  const rd = f.runway_days == null ? null : Number(f.runway_days), fl = m.pol ? Number(m.pol.min_runway_days) : null;
+  const u = h`<span class="u">${THIN}${symbol()}</span>`;
+  return h`<div class="figs f4">
+      <div class="fig"><p class="fig-l">Balance</p><p class="fig-v">${numM(m.bal)}${u}</p><p class="fig-c">In the treasury contract</p></div>
+      <div class="fig"><p class="fig-l">Set aside</p><p class="fig-v">${numM(m.res)}${u}</p><p class="fig-c">${nAcc ? `For ${plural(nAcc, "accepted bill")}, not paid yet` : "Nothing accepted yet"}</p></div>
+      <div class="fig"><p class="fig-l">${neg ? "Short by" : "Free to spend"}</p><p class="fig-v${neg ? " bad" : ""}">${numM(Math.abs(m.sp))}${u}</p><p class="fig-c${neg ? " bad" : ""}">${neg ? "Set aside is more than the balance can cover" : "Not promised to anything"}</p></div>
+      <div class="fig"><p class="fig-l">Runway</p>${rd == null ? h`<p class="fig-n">Runway appears once a recurring bill is set aside.</p>` : h`<p class="fig-v">${num(rd)}<span class="u"> days</span></p><p class="fig-c${fl != null && rd < fl ? " bad" : ""}">${fl == null ? `At ${moneyT(m.burn)} a day of recurring bills` : rd >= fl ? `Above your ${fl}-day floor` : `Below your ${fl}-day floor`}</p>`}</div>
+    </div>
+    <div class="tr-eq">${eqHTML(m)}${m.paid ? h`<p class="sm muted" style="margin-top:8px">${moneyT(m.paid)} is paid on the ledger but still inside the balance. ${settleNote()}</p>` : ""}</div>`;
+}
+function trAlloc(r) {
+  const m = model(), show = trShow(r), acc = m.bills.filter((b) => b.state === "accepted");
+  const segs = [["paid", m.paid], ["team", sumAmt(acc.filter(isTeam))], ["bills", sumAmt(acc.filter((b) => !isTeam(b)))], ["free", Math.max(m.sp, 0)]].filter(([, v]) => v > 0);
+  const href = (k) => (k === show ? "#/treasury" : `#/treasury?show=${k}`);
+  const cur = (k) => (show === k ? raw(' aria-current="true"') : "");
+  const days = m.pol ? Number(m.pol.min_runway_days) : null, cushion = days != null ? Math.round(days * m.burn * 1e6) / 1e6 : null;
+  const bar = segs.length
+    ? h`<div class="alloc${m.sp < 0 ? " over" : ""}" role="group" aria-label="How the balance is split. Each part filters the lists below.">${segs.map(([k, v]) => h`<a class="a-${k}${show !== "all" && show !== k ? " dim" : ""}" href="${href(k)}" style="flex:${v} 1 0"${cur(k)} aria-label="${trLabel(k)}: ${moneyT(v)}. ${show === k ? "Show everything" : "Show only these"}" title="${trLabel(k)}: ${moneyT(v)}"><span aria-hidden="true">${numM(v)}</span></a>`)}</div>`
+    : h`<p class="sm muted">The treasury holds nothing yet. Add funds to start.</p>`;
+  return h`<div class="panel-b">${bar}
+    <ul class="rs-leg alloc-leg">${segs.map(([k, v]) => h`<li><a href="${href(k)}"${cur(k)}><span class="sw a-${k}" aria-hidden="true"></span>${trLabel(k)} ${money(v)}</a></li>`)}${m.sp < 0 ? h`<li class="short">Short by ${moneyT(-m.sp)}</li>` : ""}</ul>
+    ${cushion == null ? "" : h`<p class="sm tr-cush">${m.burn > 0
+      ? h`<b>Cushion:</b> ${days} days × ${moneyT(m.burn)} daily cost = ${moneyT(cushion)}. ${AGENT.name} won’t set aside an optional (discretionary) bill on its own if free to spend would fall below ${moneyT(cushion)}. A signer still can.`
+      : h`<b>Cushion:</b> ${days} days × daily cost. No recurring bill is set aside yet, so the daily cost and the cushion are 0.`}</p>`}</div>`;
+}
+function trLists(r) {
+  const m = model(), show = trShow(r), canRel = lens() !== "manager";
+  const acc = m.bills.filter((b) => b.state === "accepted" && (show === "team" ? isTeam(b) : show === "bills" ? !isTeam(b) : true)).sort((a, b) => (isTeam(b) - isTeam(a)) || prioSort(a.c.priority, b.c.priority) || dueSort(a, b));
+  const wait = m.bills.filter((b) => b.state === "claimed").sort(dueSort);
+  const by = (b) => (b.c.accepted_by === "s" ? "a Signer" : b.c.accepted_by === "p" ? `${AGENT.name}, within policy` : null);
+  const accRow = (b) => h`<li class="trr"><div class="trr-1"><a class="trn" href="#/bills/${b.sid}" data-open="bill-${b.sid}">${b.name}</a>${money(b.amount)}</div>
+    <p class="trr-m">${join([isTeam(b) ? "Team" : null, b.due ? `Due ${fmtDate(b.due)}` : "No due date", b.recur, `${PRIO_L[b.c.priority] || cap(String(b.c.priority || ""))} priority`, by(b) ? `accepted by ${by(b)}` : null], " · ")}</p>
+    ${canRel ? actionArea(`trs-${b.sid}`, [releaseAct(b.sid, h`Free to spend goes from ${moneyT(m.sp)} to ${moneyT(m.sp + b.amount)}.`)], { need: "owner", compact: true, quiet: true, label: `${b.name}, ${moneyT(b.amount)}` }) : ""}</li>`;
+  const waitRow = ({ b, copies }) => { const after = Math.round((m.sp - b.amount) * 1e6) / 1e6; return h`<li class="trr"><div class="trr-1"><a class="trn" href="#/bills/${b.sid}" data-open="bill-${b.sid}">${b.name}</a>${money(b.amount)}</div>
+    <p class="trr-m">${copies > 1 ? `${copiesNote(copies)} · ` : ""}${b.waitsOn ? h`Waits on ${b.waitsOn.labelHTML}: ${b.waitsOn.task}` : "Waiting"}${b.due ? ` · Due ${fmtDate(b.due)}` : ""}</p>
+    <p class="trr-if${after < 0 ? " bad" : ""}">If accepted, ${after < 0 ? `you’d be short by ${moneyT(-after)}` : `free to spend becomes ${moneyT(after)}`}.</p></li>`; };
+  return h`<div class="stack">${show === "all" ? "" : h`<p class="trfilt">Showing: ${trLabel(show)}. <a href="#/treasury">Show everything</a></p>`}
+    ${show === "paid" ? h`<section class="panel" aria-labelledby="tp-h"><div class="panel-h"><h2 id="tp-h">Paid, not yet moved out</h2></div><p class="empty">${moneyT(m.paid)} is marked paid on the ledger and still sits inside the balance. ${settleNote()}</p></section>` : ""}
+    ${show !== "paid" && show !== "free" ? h`<section class="panel" aria-labelledby="ts-h"><div class="panel-h"><h2 id="ts-h">Set aside <span class="muted mono">${acc.length}</span></h2>${canRel ? "" : h`<span class="sm muted">Only an owner can release</span>`}</div>
+      ${acc.length ? h`<ul class="trl">${acc.map(accRow)}</ul>` : h`<p class="empty">Nothing set aside${show === "all" ? "" : " here"}. A bill is set aside once it’s accepted.</p>`}</section>` : ""}
+    ${show === "all" || show === "free" ? h`<section class="panel" aria-labelledby="tw-h"><div class="panel-h"><h2 id="tw-h">Waiting, not set aside <span class="muted mono">${wait.length}</span></h2></div>
+      ${wait.length ? h`<ul class="trl">${dedupeCopies(wait).map(waitRow)}</ul>` : h`<p class="empty">No bill is waiting. Received bills hold no money until they’re accepted.</p>`}</section>` : ""}</div>`;
+}
 function exportCSV(list, label) {
   const q = (v) => { const s = String(v ?? ""); return /[",\n#]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const head = ["id", "kind", "vendor", "amount", "symbol", "due_date", "state", "priority", "flags", "destination", "chain", "proposed_destination"];
@@ -2706,7 +2823,7 @@ function policyForm() {
 }
 
 /* ---------- Public view ---------- */
-const stateWord = (s) => ({ claimed: ["Received", "quiet"], accepted: ["Reserved", "good"], settled: ["Settled", "paid"], closed: ["Closed", "quiet"] })[s] || ["Recorded", "quiet"];
+const stateWord = (s) => ({ claimed: ["Received", "quiet"], accepted: ["Set aside", "good"], settled: ["Settled", "paid"], closed: ["Closed", "quiet"] })[s] || ["Recorded", "quiet"];
 const CHANGE_SENT = { suspended_destination_mismatch: "frozen, waiting for a Signer", approved_cooling_off: "approved, in cooling-off", rejected: "rejected" };
 const flagsFromBits = (f) => ({ dest: !!(f & 8), inject: !!(f & 4), newOver: !!(f & 2), prov: !!(f & 1) });
 VIEWS.ledger = {
@@ -2715,7 +2832,7 @@ VIEWS.ledger = {
   body: () => sec("ledger", ["public"], [], () => {
     const p = S.public.data, cs = p.commitments || [];
     return h`<div class="stack"><section class="panel" aria-label="Treasury summary"><dl class="sumdl">
-        <div><dt>Balance</dt><dd>${p.balance} ${isMain() ? "USDC" : "tUSDC (test token, no value)"}. Reserved and spendable are sealed.</dd></div>
+        <div><dt>Balance</dt><dd>${p.balance} ${isMain() ? "USDC" : "tUSDC (test token, no value)"}. Set aside and free to spend are sealed.</dd></div>
         <div><dt>Agent</dt><dd>${p.agent ? h`${acct(p.agent)} ${st("Active", "good")}` : st("Revoked", "bad")}</dd></div>
         <div><dt>Treasury</dt><dd>${p.paused ? st("Paused", "bad") : st("Running", "good")}</dd></div>
         <div><dt>Policy</dt><dd>v${p.policy.version} ${hashC(p.policy.hash, "policy hash")}</dd></div>
@@ -2739,11 +2856,12 @@ const CHAT = { msgs: [], autoQ: null, busy: false };
 const SUGGEST = { // every chip here is answered by the shared chat intents (scripts/lib/chat.mjs); tested on both paths
   overview: ["Why was the 400 payment blocked?", "Was Ana reimbursed?", "What renews next month?", "Can we afford a contractor at 2,000 a month?", "Any payout changes?"],
   approvals: ["Why is the 900 payment waiting?", "Any payout changes?", "What is spendable?"],
-  money: ["Has Railway been paid?", "What renews next month?", "What is reserved?", "List bills"],
+  money: ["Has Railway been paid?", "What renews next month?", "What is set aside?", "List bills"],
   vendors: ["Any payout changes?", "Has Railway been paid?", "Why is the 900 payment waiting?"],
   policy: ["Can we afford a contractor at 2,000 a month?", "What is spendable?", "Why was the 400 payment blocked?"],
   alerts: ["Any payout changes?", "What renews next month?", "What is spendable?"],
   people: ["Was Ana reimbursed?", "Has payroll been paid?", "What did we pay Ana?"],
+  treasury: ["What is spendable?", "What is set aside?", "Can we afford a contractor at 2,000 a month?"],
   reports: ["Was Ana reimbursed?", "Why was the 400 payment blocked?", "List bills"],
   member: ["Was Ana reimbursed?", "What did we pay Ana?"],
 };
@@ -2822,7 +2940,7 @@ function billDrawer(id) {
   if (!b) return h`<div class="dr-h"><h2 id="dr-title" tabindex="-1">Bill #${id}</h2></div><p class="dr-sec">This bill isn’t on this treasury. <a href="#/money">See all money</a></p>`;
   if (lens() === "member" && b.vid !== "member:ana") return h`<div class="dr-h"><h2 id="dr-title" tabindex="-1">Not visible to members</h2></div><p class="dr-sec">Members see their own payments only. <a href="#/overview">Open My pay</a></p>`;
   const idx = { claimed: 0, accepted: 1, settled: 2, closed: 2 }[b.state] ?? 0;
-  const steps = ["Received", "Reserved", SETTLED()].map((t, i) => [t, i <= idx ? "done" : i === idx + 1 ? "now" : ""]);
+  const steps = ["Received", "Set aside", SETTLED()].map((t, i) => [t, i <= idx ? "done" : i === idx + 1 ? "now" : ""]);
   const w = b.waitsOn, il = ISSUES.filter(([k]) => b.flags[k]);
   const pub = m.pub && (m.pub.commitments || []).find((x) => String(x.id) === b.sid);
   const acts = activityItems(m).filter((i) => i.cid != null && String(i.cid) === b.sid);
@@ -3205,10 +3323,22 @@ pdlg.addEventListener("close", () => { if (pdOpener && pdOpener.isConnected) pdO
 // The page never holds a key. A connected wallet signs one function call to the treasury; the
 // contract checks who signed. The role below only decides which buttons are enabled.
 const TREASURY_ID = () => NETS[NET.id].treasury; // pinned in NETS: a changed API response can't redirect receiverId
+// The treasury a wallet transaction goes to, and who may act on it. Demo: the pinned demo treasury and its public
+// state. Workspace: the business's linked contract, with owners and signers read live from its get_config.
+function txCtx() {
+  if (MODE === "ws") {
+    const id = WS.biz && WS.biz.treasury && WS.biz.treasury.contract, c = WS.tre && WS.tre.cfg;
+    if (!id || !c) return null;
+    return { id, owners: c.owners || [], signers: c.signers || [], agent: c.agent || null, paused: !!c.paused, asset: c.asset || null, balance: Number(c.balance) / 1e6, gen: WS_GEN };
+  }
+  const p = S.public.data, c = S.chain.data && S.chain.data.cfg;
+  if (!p) return null;
+  return { id: TREASURY_ID(), owners: p.owners || [], signers: p.signers || [], agent: p.agent || null, paused: !!p.paused, asset: c ? c.asset : null, balance: c ? Number(c.balance) / 1e6 : Number(String(p.balance).replace(/,/g, "")), gen: 0 };
+}
 const TG = (n) => String(n) + "000000000000"; // Tgas -> gas units
 // One table drives buttons, wallet calls and labels. Nothing outside it is ever sent.
 const TREASURY_ACTIONS = {
-  accept_commitment:     { who: "signer", gas: TG(30), deposit: "0", label: "accept a bill", ok: "Bill accepted. The money is now reserved." },
+  accept_commitment:     { who: "signer", gas: TG(30), deposit: "0", label: "accept a bill", ok: "Bill accepted. The money is now set aside." },
   close_commitment:      { who: "signer|owner", gas: TG(30), deposit: "0", label: "close a bill", ok: "Bill closed." },
   approve_vendor_change: { who: "signer", gas: TG(30), deposit: "0", label: "approve a payout destination change", ok: "New destination approved. Payment stays frozen until the cooling-off period ends." },
   reject_vendor_change:  { who: "signer", gas: TG(30), deposit: "0", label: "reject a payout destination change", ok: "Destination change rejected. Nothing will be paid to the new account." },
@@ -3219,7 +3349,11 @@ const TREASURY_ACTIONS = {
   revoke_agent:          { who: "owner",  gas: TG(60), deposit: "0", label: "revoke the agent", ok: "Agent revoked. It can no longer record or pay bills." },
   set_agent:             { who: "owner",  gas: TG(60), deposit: "0", label: "set the agent", ok: "Agent restored. Re-run setup to re-bind the engine secret." },
   recover:               { who: "owner",  gas: TG(60), deposit: "1", label: "recover the treasury’s funds", ok: "Recovery sent." },
+  // Sent to the token contract the treasury holds (to: "asset"), never to anything else. Anyone may fund the treasury.
+  ft_transfer_call:      { who: "any",    gas: TG(100), deposit: "1", to: "asset", label: "add funds to the treasury", ok: "Funds sent. The new balance shows in a moment." },
 };
+// Where a method is sent: the treasury itself, or for ft_transfer_call the token contract the treasury holds.
+const txReceiver = (method, t = txCtx()) => (!t || !TREASURY_ACTIONS[method] ? null : TREASURY_ACTIONS[method].to === "asset" ? t.asset : t.id);
 const REFUSAL_TEXT = {
   E_NOT_POLICY_SIGNER: (a) => h`${acct(a)} isn’t a Signer`,
   E_NOT_OWNER: (a) => h`${acct(a)} isn’t an owner`,
@@ -3230,7 +3364,16 @@ const REFUSAL_TEXT = {
   E_INSUFFICIENT_BALANCE: () => "the treasury doesn’t hold that much",
   E_REQUIRES_ONE_YOCTO: () => "this call needs exactly 1 yoctoNEAR attached",
   RECOVERY_REVERTED: () => "the token transfer failed (is the recipient registered with the token?), so the funds stayed in the treasury",
+  E_WRONG_ASSET: () => "the treasury only accepts its own token",
 };
+// A plain sentence for a failure that carries no contract code (token transfers, mostly). The raw text goes to the console.
+function rawFailText(raw) {
+  const s = String(raw || "");
+  if (/not enough balance|insufficient|exceeds the balance|balance is too low/i.test(s)) return "the wallet doesn’t hold that much";
+  if (/not registered|storage_deposit|storage/i.test(s)) return "an account isn’t registered with the token contract yet, so the token can’t move";
+  if (/WRONG_ASSET/.test(s)) return "the treasury only accepts its own token";
+  return "the transaction failed on chain";
+}
 const refusalText = (code, a) => (REFUSAL_TEXT[code] || (() => humanCode(code).toLowerCase()))(a);
 const ROLE_INFO = {
   agent: ["The agent’s own key", "bad", "don’t use the agent key in a browser"],
@@ -3247,19 +3390,20 @@ const FIELD_VALS = {}; // owner control fields survive re-renders
 setTimeout(() => { if (WALLET.status === "loading" && !window.TW) { WALLET.status = "absent"; paintWallet(); refreshWalletViews(); if (MODE === "ws" && WS.boot === "welcome") wsGate("welcome", { focus: false }); } }, 12000);
 
 function walletRoles() {
-  const a = WALLET.accountId, p = S.public.data, r = new Set();
-  if (!a || !p) return r;
-  if ((p.owners || []).includes(a)) r.add("owner");
-  if ((p.signers || []).includes(a)) r.add("signer");
-  if (p.agent && a === p.agent) r.add("agent");
+  const a = WALLET.accountId, t = txCtx(), r = new Set();
+  if (!a || !t) return r;
+  if (t.owners.includes(a)) r.add("owner");
+  if (t.signers.includes(a)) r.add("signer");
+  if (t.agent && a === t.agent) r.add("agent");
   return r; // empty set = viewer
 }
 function roleKey() { const r = walletRoles(); return r.has("agent") ? "agent" : r.has("owner") && r.has("signer") ? "both" : r.has("owner") ? "owner" : r.has("signer") ? "signer" : "viewer"; }
 // May this account send anything at all? (an existing account on this page's network, not the agent)
-const walletUsable = () => !!WALLET.accountId && WALLET.check === "ok" && !walletRoles().has("agent");
+// In the workspace the wallet must be the signed-in account: a transaction is never signed as someone else.
+const walletUsable = () => !!WALLET.accountId && WALLET.check === "ok" && !walletRoles().has("agent") && (MODE !== "ws" || WALLET.accountId === WS.acct);
 const isSigner = () => walletUsable() && walletRoles().has("signer");
 const isOwner = () => walletUsable() && walletRoles().has("owner");
-const allowed = (who) => who.split("|").some((w) => (w === "signer" ? isSigner() : w === "owner" ? isOwner() : false));
+const allowed = (who) => who.split("|").some((w) => (w === "any" ? walletUsable() : w === "signer" ? isSigner() : w === "owner" ? isOwner() : false));
 
 async function checkAccount(id) {
   const other = Object.values(NETS).find((n) => n.id !== NET.id && n.acct.test(id));
@@ -3308,12 +3452,12 @@ function closeDialogs() { // the wallet chooser sits under the top layer: close 
 }
 // A light pre-sheet gives the wallet chooser context: which account does what.
 function openPreSheet(need, from) {
-  if (MODE === "ws") return wsSignInSheet(from);
+  if (MODE === "ws") return need === "tx" ? wsWalletSheet(from) : wsSignInSheet(from);
   if (!window.TW) return toast("Wallets are unavailable on this page. A Signer can still use the NEAR CLI.");
   const p = S.public.data || {};
   const sigA = (p.signers || [])[0] || NET.signer, ownA = (p.owners || [])[0] || NET.owner;
   const mgr = h`<li${need !== "owner" ? raw(' class="need"') : ""}><span class="r">For approvals: the Signer</span><span class="mono" translate="no">${sigA}</span><span class="w">Approve or reject bills and payout changes, sign policy changes.</span></li>`;
-  const own = h`<li${need === "owner" ? raw(' class="need"') : ""}><span class="r">For owner actions: the owner</span><span class="mono" translate="no">${ownA}</span><span class="w">Pause or resume, revoke ${AGENT.name}, recover funds, release a reservation.</span></li>`;
+  const own = h`<li${need === "owner" ? raw(' class="need"') : ""}><span class="r">For owner actions: the owner</span><span class="mono" translate="no">${ownA}</span><span class="w">Pause or resume, revoke ${AGENT.name}, recover funds, release money set aside for a bill.</span></li>`;
   const err = preDlg._err; preDlg._err = null; preDlg._need = need;
   const list = walletChoices();
   $("#pre-body").innerHTML = part(h`<h2 id="pre-title" tabindex="-1">Connect a wallet</h2><p class="lead">${need === "owner" ? h`Owner actions need ${acct(ownA)} on ${netName()}.` : h`Approvals need ${acct(sigA)} on ${netName()}.`}</p>
@@ -3356,8 +3500,9 @@ async function connectWallet(walletId) {
   const need = preDlg._need || "signer", from = preDlg._from;
   if (preDlg.open) preDlg._going = true;
   closeDialogs();
-  if (MODE === "ws") WS.intent = true; // sign in to the workspace as soon as the wallet reports the account
-  try { await window.TW.connect(walletId); if (MODE === "ws") wsAfterConnect(); }
+  const signIn = MODE === "ws" && need !== "tx"; // "tx": connect only, to sign a treasury action; the session stays as it is
+  if (signIn) WS.intent = true; // sign in to the workspace as soon as the wallet reports the account
+  try { await window.TW.connect(walletId); if (signIn) wsAfterConnect(); }
   catch (e) {
     const m = String((e && e.message) || e || "");
     if (MODE === "ws") WS.intent = false;
@@ -3402,10 +3547,10 @@ function paintWallet() {
 function actionArea(slot, acts, opts = {}) {
   ACTS[slot] = { acts, opts };
   if (readOnlyLens()) return "";
-  if (opts.need === "owner" && lens() === "manager") return h`<p class="txnote" data-txslot="${slot}">Owner only.</p>`;
+  if (MODE === "demo" && opts.need === "owner" && lens() === "manager") return h`<p class="txnote" data-txslot="${slot}">Owner only.</p>`;
   const st = TX[slot];
   const wrap = (inner) => h`<div class="txa${opts.compact ? " compact" : ""}" data-txslot="${slot}">${inner}</div>`;
-  const whoWord = opts.need === "owner" ? "an owner" : "a Signer";
+  const whoWord = opts.need === "owner" ? "an owner" : opts.need === "any" ? "a connected wallet" : "a Signer";
   if (WALLET.status === "absent") return wrap(h`<p class="txnote">Wallets are unavailable on this page. ${cap(whoWord)} can still use the NEAR CLI.</p>`);
   if (st && st.phase === "reason") return wrap(reasonBox(slot, st));
   if (st && st.phase === "confirm") return wrap(confirmBox(slot, st));
@@ -3414,9 +3559,11 @@ function actionArea(slot, acts, opts = {}) {
   const ok = connected ? allowed(opts.need) : WALLET.status !== "loading";
   const usable = walletUsable();
   const btns = acts.map((a, i) => h`<button class="btn btn-${a.tone || "secondary"}" type="button" data-act="tx-start" data-slot="${slot}" data-i="${i}"${ok ? "" : raw(` disabled aria-describedby="why-${esc(slot)}"`)}>${a.label}${opts.label && !a.full ? h`<span class="vh">: ${opts.label}</span>` : ""}</button>`);
-  const who = opts.need === "owner" ? h`Owner only (${join(((S.public.data && S.public.data.owners) || []).map(acct), ", ")})` : h`Only a Signer can do this`;
+  const t0 = txCtx();
+  const who = opts.need === "owner" ? h`Owner only (${join(((t0 && t0.owners) || []).map(acct), ", ")})` : opts.need === "any" ? h`This needs a wallet that can sign` : h`Only a Signer can do this`;
   let why = "";
   if (!connected) why = opts.quiet ? "" : h`<p class="txnote" id="why-${slot}">Only ${whoWord} can do this; the contract refuses anyone else.</p>`;
+  else if (!ok && MODE === "ws" && WALLET.accountId !== WS.acct) why = h`<p class="txnote" id="why-${slot}">Your wallet is connected as ${acct(WALLET.accountId)}, but you’re signed in as ${acct(WS.acct)}. <button class="linkbtn" type="button" data-act="ws-wallet">Switch the wallet to ${shortAcct(WS.acct)}</button></p>`;
   else if (!ok) why = h`<p class="txnote" id="why-${slot}">${who}.${usable ? h` You’re connected as ${acct(WALLET.accountId)}.` : WALLET.check === "checking" ? " Checking your account." : " The connected account can’t act on this treasury (see the wallet panel)."}${usable && opts.tryIdx != null ? h` <button class="linkbtn" type="button" data-act="tx-start" data-try="1" data-slot="${slot}" data-i="${opts.tryIdx}" title="Sends a real ${NET.id} transaction. The contract will refuse it, which is the point. It costs a little gas.">Try anyway as ${shortAcct(WALLET.accountId)}</button>` : ""}</p>`;
   const oob = opts.oob && connected && ok ? h`<label class="chk"><input type="checkbox" data-oob="${slot}"${st && st.oob ? raw(" checked") : ""}><span>I confirmed the new destination with the vendor through a known phone number or contact, not from this invoice.</span></label>` : "";
   return wrap(h`${typeof opts.fields === "function" ? opts.fields() : opts.fields || ""}${oob}<div class="txrow">${opts.lead || ""}${btns}</div>${why}${resultLine(st)}`);
@@ -3433,7 +3580,8 @@ function confirmBox(slot, st) {
   const gas = Number(BigInt(spec.gas) / 1000000000000n);
   return h`<div class="txconfirm" role="group" aria-label="Confirm transaction">
     ${st.tryAnyway ? h`<p class="txwarn">This sends a real ${NET.id} transaction that the contract is expected to refuse. It costs a little ${isMain() ? "NEAR" : "testnet NEAR"} for gas.</p>` : ""}
-    <p>You’re about to call <b translate="no">${st.method}</b> on ${acct(TREASURY_ID())} as ${acct(WALLET.accountId)}. Gas ${gas} Tgas, ${spec.deposit === "1" ? "deposit 1 yoctoNEAR" : "no deposit"}. Your wallet will show the same.</p>
+    ${st.warn ? h`<p class="txwarn" role="note">${st.warn}</p>` : ""}
+    <p>You’re about to call <b translate="no">${st.method}</b> on ${acct(st.receiver)} as ${acct(WALLET.accountId)}. Gas ${gas} Tgas, ${spec.deposit === "1" ? "deposit 1 yoctoNEAR" : "no deposit"}. Your wallet will show the same.</p>
     ${st.reason ? h`<p>Reason, saved in this browser: <span class="rsn">“${st.reason}”</span></p>` : ""}
     <pre class="txargs" translate="no">${JSON.stringify(st.args)}</pre>
     <div class="txrow"><button class="btn btn-primary" type="button" data-act="tx-go" data-slot="${slot}">Continue in wallet</button><button class="btn btn-ghost" type="button" data-act="tx-cancel" data-slot="${slot}">Cancel</button></div></div>`;
@@ -3442,6 +3590,7 @@ function resultLine(st) {
   if (!st || !st.result) return h`<p class="txres" role="status"></p>`;
   const r = st.result;
   if (r.kind === "done") return h`<p class="txres ok" role="status">${IC.check(14)}<span>${TREASURY_ACTIONS[st.method].ok} ${r.hash ? txLink(r.hash) : ""}</span></p>`;
+  if (r.kind === "refused" && r.code === "TX_FAILED") return h`<p class="txres refused" role="status">${IC.slash(14)}<span><b>It didn’t go through:</b> ${rawFailText(r.raw)}. Nothing moved. ${r.hash ? txLink(r.hash) : ""}</span></p>`;
   if (r.kind === "refused") return h`<p class="txres refused" role="status">${IC.slash(14)}<span><b>The contract refused.</b> ${refusalText(r.code, r.signer || WALLET.accountId)} (<code translate="no">${r.code}</code>). Nothing changed. ${r.hash ? txLink(r.hash) : ""}</span></p>`;
   if (r.kind === "cancelled") return h`<p class="txres" role="status">You cancelled in the wallet. Nothing was sent.</p>`;
   if (r.kind === "submitted") return h`<p class="txres" role="status">Sent, but finality couldn’t be confirmed yet. Refresh in a moment. ${r.hash ? txLink(r.hash) : ""}</p>`;
@@ -3463,7 +3612,7 @@ function startTx(t) {
   const slot = t.dataset.slot, reg = ACTS[slot]; if (!reg) return;
   const a = reg.acts[Number(t.dataset.i)]; if (!a || !TREASURY_ACTIONS[a.method]) return;
   const tryAnyway = t.dataset.try === "1";
-  if (!WALLET.accountId) { INTENT = { slot, i: t.dataset.i, hash: drawerState ? location.hash : null }; openPreSheet(reg.opts.need, t); return; }
+  if (!WALLET.accountId) { INTENT = { slot, i: t.dataset.i, hash: drawerState ? location.hash : null }; openPreSheet(MODE === "ws" ? "tx" : reg.opts.need, t); return; }
   if (!tryAnyway && !allowed(TREASURY_ACTIONS[a.method].who)) return;
   if (tryAnyway && !walletUsable()) return;
   const box = $(`[data-oob="${CSS.escape(slot)}"]`);
@@ -3471,7 +3620,11 @@ function startTx(t) {
   let args = a.args;
   if (a.build) { const b = a.build(); if (b.error) { if (b.focus) { const f = $(b.focus); if (f) f.focus(); } return toast(b.error); } args = b.args; }
   const needReason = a.reason && !tryAnyway;
-  TX[slot] = { phase: needReason ? "reason" : "confirm", method: a.method, args, tryAnyway, oob: !!(box && box.checked), from: t.closest("#drawer") ? "drawer" : null, reason: null };
+  // Snapshot where this goes: runTx refuses to send if the treasury or the business changed in between.
+  const ctx = txCtx(), receiver = txReceiver(a.method, ctx);
+  if (!ctx || !receiver) return toast("The treasury hasn’t loaded yet. Try again in a moment.");
+  const warn = typeof a.warn === "function" ? a.warn(args) : a.warn || null;
+  TX[slot] = { phase: needReason ? "reason" : "confirm", method: a.method, args, tryAnyway, oob: !!(box && box.checked), from: t.closest("#drawer") ? "drawer" : null, reason: null, receiver, ctxId: ctx.id, gen: ctx.gen, warn };
   paintTxSlot(slot, needReason ? "textarea" : '[data-act="tx-go"]');
 }
 function submitReason(slot) {
@@ -3486,13 +3639,17 @@ async function runTx(slot) {
   const st = TX[slot]; if (!st || st.phase !== "confirm") return;
   const spec = TREASURY_ACTIONS[st.method];
   if (!spec || !window.TW || !WALLET.accountId) return;
-  if (!S.public.data || S.public.data.treasury !== TREASURY_ID() || window.TW.TREASURY !== TREASURY_ID()) { delete TX[slot]; paintTxSlot(slot); return toast("Treasury mismatch. Nothing was sent."); }
+  const ctx = txCtx();
+  const same = !!ctx && ctx.id === st.ctxId && ctx.gen === st.gen && txReceiver(st.method, ctx) === st.receiver
+    && (MODE === "ws" ? !!(WS.biz && WS.biz.treasury && WS.biz.treasury.contract === ctx.id) : ctx.id === TREASURY_ID() && !!S.public.data && S.public.data.treasury === TREASURY_ID() && window.TW.TREASURY === TREASURY_ID());
+  if (!same) { delete TX[slot]; paintTxSlot(slot); return toast("Treasury mismatch. Nothing was sent."); }
   const billId = st.args && st.args.commitment_id;
   closeDialogs();
   st.phase = "wallet"; paintTxSlot(slot); announce("Confirm in your wallet…");
   const r = await sendTx(st.method, st.args, (hash) => { st.phase = "submitted"; st.hash = hash; paintTxSlot(slot); announce("Sent. Waiting for finality…"); });
   st.phase = r.kind; st.result = r;
   if (r.kind === "cancelled" || r.kind === "error") { st.phase = "idle"; }
+  if (r.kind === "done") for (const id of (ACTS[slot] && ACTS[slot].opts.clear) || []) { delete FIELD_VALS[id]; const i = document.getElementById(id); if (i) i.value = ""; }
   paintTxSlot(slot);
   const link = r.hash ? { href: TXURL(r.hash), text: "View transaction" } : null;
   if (r.kind === "done") toast(spec.ok, link, billId != null && st.from === "drawer" ? { href: `#/bills/${billId}`, text: "View bill" } : null);
@@ -3505,12 +3662,25 @@ async function runTx(slot) {
 async function sendTx(method, args, onHash) {
   const spec = TREASURY_ACTIONS[method];
   if (!spec || !window.TW) return { kind: "error", message: "not an allowed action" };
+  const receiver = txReceiver(method); // demo: the pinned treasury; workspace: the business's linked contract (or its token)
+  if (!receiver) return { kind: "error", message: "the treasury hasn’t loaded" };
   const signer = WALLET.accountId, note = NEXT_NOTE; NEXT_NOTE = null;
+  if (MODE === "ws") { // nothing goes into the demo's records; the treasury is read again from the chain
+    store.set("takara.pendingTx", JSON.stringify({ method, args, at: Date.now() }), "session");
+    let w;
+    try { w = await window.TW.call(method, args, spec, onHash, receiver); } catch (e) { w = { kind: "error", message: String((e && e.message) || e) }; }
+    store.del("takara.pendingTx", "session");
+    w.signer = signer; w.walletId = window.TW.state.walletId || null;
+    if (w.kind === "error") console.error(`[takara] ${w.walletId || "wallet"} failed on ${method}:`, w.message);
+    if (w.kind === "refused" && w.raw) console.warn(`[takara] ${method} failed on chain:`, w.raw);
+    if (w.kind === "done" || w.kind === "submitted") { if (method === "ft_transfer_call") FT.key = null; wsRefresh(["tre", "trc"]); }
+    return w;
+  }
   const m0 = model(), kb = m0 && args && args.commitment_id != null ? m0.byId[String(args.commitment_id)] : null; // a closed bill leaves the report: keep its name for Alerts
   const bill = kb ? { name: kb.name, amount: kb.amount, mkind: kb.mkind, recur: kb.recur, state: kb.state } : null;
   store.set("takara.pendingTx", JSON.stringify({ method, args, at: Date.now() }), "session");
   let r;
-  try { r = await window.TW.call(method, args, spec, onHash); } catch (e) { r = { kind: "error", message: String((e && e.message) || e) }; }
+  try { r = await window.TW.call(method, args, spec, onHash, receiver); } catch (e) { r = { kind: "error", message: String((e && e.message) || e) }; }
   store.del("takara.pendingTx", "session");
   r.signer = signer; r.walletId = window.TW.state.walletId || null;
   if (r.kind === "error") console.error(`[takara] ${r.walletId || "wallet"} failed on ${method}:`, r.message);
@@ -3520,7 +3690,7 @@ async function sendTx(method, args, onHash) {
     if (!HOSTED) api("/api/decisions/record", { tx: r.hash, signer }).then(() => load("decisions", { quiet: true })).catch(() => { /* the session list still shows it */ });
     M = null;
   }
-  if (r.kind === "done" || r.kind === "submitted") { load("public", { quiet: true }); load("report", { quiet: true }); load("decisions", { quiet: true }); if (method === "propose_policy") load("policy", { quiet: true }); }
+  if (r.kind === "done" || r.kind === "submitted") { load("public", { quiet: true }); load("report", { quiet: true }); load("decisions", { quiet: true }); load("chain", { quiet: true }); if (method === "propose_policy") load("policy", { quiet: true }); if (method === "ft_transfer_call") FT.key = null; }
   else onData("decisions");
   return r;
 }
@@ -3570,34 +3740,117 @@ async function signPolicyWithWallet(tryAnyway) {
   else announce("You cancelled in the wallet. Nothing was sent.");
 }
 
-/* ---------- owner controls · manual fallback (Policy page) ---------- */
-function ownerControls() {
-  const p = S.public.data, f = (S.report.data && S.report.data.figures) || {};
-  if (lens() === "manager") return h`<p class="oc-d">Owner only (${join((p.owners || []).map(acct), ", ")}).</p>`;
-  if (readOnlyLens()) return h`<p class="oc-d">Owner only. Hidden in this lens.</p>`;
-  const owner = (p.owners || [])[0] || "";
-  const parent = String(p.treasury || "").replace(/^[^.]+\./, "");
-  const pauseAct = p.paused ? { method: "unpause", args: {}, label: "Resume the treasury", tone: "primary" } : { method: "pause", args: {}, label: "Pause the treasury", tone: "secondary" };
-  const agentAct = p.agent ? { method: "revoke_agent", args: {}, label: `Revoke ${AGENT.name}`, tone: "secondary" }
-    : { method: "set_agent", label: `Restore ${AGENT.name}`, tone: "secondary", build: () => { const v = String($("#oc-agent").value).trim(); if (!/^[a-z0-9._-]{2,64}$/.test(v)) return { error: "Enter the agent’s account id.", focus: "#oc-agent" }; if ((p.owners || []).includes(v) || (p.signers || []).includes(v)) return { error: "The agent can’t be an owner or a Signer.", focus: "#oc-agent" }; return { args: { agent: v } }; } };
-  const bal = Number(String(f.treasury_balance).replace(/,/g, ""));
-  const recAct = { method: "recover", label: "Recover funds", tone: "secondary", build: () => {
-    const raw1 = String($("#oc-amt").value).trim(), raw2 = String($("#oc-amt2").value).trim(), to = String($("#oc-to").value).trim();
-    const x = Number(raw1);
-    if (!/^\d+(\.\d{1,6})?$/.test(raw1) || !(x > 0)) return { error: "Enter an amount above 0, up to 6 decimals.", focus: "#oc-amt" };
-    if (Number.isFinite(bal) && x > bal) return { error: `The treasury holds ${moneyT(bal)}.`, focus: "#oc-amt" };
-    if (raw2 !== raw1) return { error: "Type the same amount again to confirm.", focus: "#oc-amt2" };
-    if (!/^[a-z0-9._-]{2,64}$/.test(to)) return { error: "Enter the account to send the funds to.", focus: "#oc-to" };
-    const [w, d = ""] = raw1.split(".");
-    return { args: { amount: (BigInt(w) * 1000000n + BigInt((d + "000000").slice(0, 6))).toString(), to } };
-  } };
-  const fld = (id, label, val, extra = "") => h`<div class="ocf"><label for="${id}">${label}</label><input id="${id}" name="${id}" class="ocinp" autocomplete="off" spellcheck="false" value="${FIELD_VALS[id] != null ? FIELD_VALS[id] : val}"${raw(extra)}></div>`;
+/* ---------- owner controls · manual fallback (Policy page, both Treasury pages) ---------- */
+// o: { paused, agent, owners, signers, treasury, bal, sp, agentCtl, pre, slot, sendTo }. Without o: the demo treasury.
+// sp is null where free to spend is sealed (a workspace treasury), and the recover warning says so.
+function ownerControls(o) {
+  if (!o) {
+    const p = S.public.data, f = (S.report.data && S.report.data.figures) || {}, m = S.report.data ? model() : null;
+    o = { paused: p.paused, agent: p.agent, owners: p.owners || [], signers: p.signers || [], treasury: p.treasury, bal: Number(String(f.treasury_balance).replace(/,/g, "")), sp: m ? m.sp : null, agentCtl: true, pre: "oc", slot: "own", sendTo: (p.owners || [])[0] || "" };
+    if (lens() === "manager") return h`<p class="oc-d">Owner only (${join(o.owners.map(acct), ", ")}).</p>`;
+    if (readOnlyLens()) return h`<p class="oc-d">Owner only. Hidden in this lens.</p>`;
+  }
+  const owner = o.owners[0] || "", pre = o.pre, ws = MODE === "ws";
+  const parent = String(o.treasury || "").replace(/^[^.]+\./, "");
+  const pauseAct = o.paused ? { method: "unpause", args: {}, label: "Resume the treasury", tone: "primary", warn: "Payments can settle again within policy." } : { method: "pause", args: {}, label: "Pause the treasury", tone: "secondary", warn: "Stops every payment from settling until an owner resumes it. Recover still works while paused." };
+  const agentAct = o.agent ? { method: "revoke_agent", args: {}, label: `Revoke ${AGENT.name}`, tone: "secondary" }
+    : { method: "set_agent", label: `Restore ${AGENT.name}`, tone: "secondary", build: () => { const v = String($(`#${pre}-agent`).value).trim(); if (!/^[a-z0-9._-]{2,64}$/.test(v)) return { error: "Enter the agent’s account id.", focus: `#${pre}-agent` }; if (o.owners.includes(v) || (o.signers || []).includes(v)) return { error: "The agent can’t be an owner or a Signer.", focus: `#${pre}-agent` }; return { args: { agent: v } }; } };
   const q = { need: "owner", compact: true, quiet: true };
-  return h`<p class="oc-d">Work even with ${AGENT.name} and our servers off.</p>
-    ${WALLET.accountId || WALLET.status === "absent" ? "" : h`<div class="connectrow"><span>Needs the owner’s wallet (${acct(owner)}).</span><button class="btn btn-secondary btn-sm" type="button" data-act="wallet-connect" data-need="owner"${WALLET.status === "loading" ? raw(" disabled") : ""}>${walIcon()}Connect the owner’s wallet</button></div>`}
-    <div class="ocrow"><div class="oc-t"><h3>${p.paused ? "Resume the treasury" : "Pause the treasury"}</h3><p>${p.paused ? "Payments can settle again within policy." : "Stops every payment from settling until an owner resumes it."}</p></div>${actionArea("own-pause", [pauseAct], Object.assign({ tryIdx: p.paused ? null : 0 }, q))}</div>
-    <div class="ocrow"><div class="oc-t"><h3>${p.agent ? `Revoke ${AGENT.name}` : `Restore ${AGENT.name}`}</h3><p>${p.agent ? h`Stops ${acct(p.agent)} from recording or paying bills. Owners can restore it later.` : "After changing the agent, re-run setup to re-bind the engine secret, or the agent’s requests will fail."}</p></div>${actionArea("own-agent", [agentAct], Object.assign({ fields: p.agent ? "" : () => fld("oc-agent", "Agent account", parent ? "agent." + parent : "") }, q))}</div>
-    <div class="ocrow"><div class="oc-t"><h3>Recover funds</h3><p>Move ${isMain() ? "USDC" : "tUSDC"} out of the treasury yourself.</p></div>${actionArea("own-recover", [recAct], Object.assign({ fields: () => h`<div class="ocgrid">${fld("oc-amt", "Amount (USDC)", "", ' inputmode="decimal"')}${fld("oc-amt2", "Type the amount again", "", ' inputmode="decimal"')}${fld("oc-to", "Send to", owner)}</div>` }, q))}</div>`;
+  const connect = ws ? (WALLET.accountId ? h`<p class="sm muted" style="margin-top:12px">Signing with ${acct(WALLET.accountId)}. <button class="linkbtn" type="button" data-act="ws-wallet">Switch wallet</button></p>` : h`<div class="connectrow"><span>Owner actions are signed in your wallet as ${acct(WS.acct)}.</span><button class="btn btn-secondary btn-sm" type="button" data-act="ws-wallet"${WALLET.status === "loading" ? raw(" disabled") : ""}>${walIcon()}Connect wallet</button></div>`)
+    : WALLET.accountId || WALLET.status === "absent" ? "" : h`<div class="connectrow"><span>Needs the owner’s wallet (${acct(owner)}).</span><button class="btn btn-secondary btn-sm" type="button" data-act="wallet-connect" data-need="owner"${WALLET.status === "loading" ? raw(" disabled") : ""}>${walIcon()}Connect the owner’s wallet</button></div>`;
+  return h`<p class="oc-d">Work even with ${ws ? "the AI agent" : AGENT.name} and our servers off.</p>${connect}
+    <div class="ocrow"><div class="oc-t"><h3>${o.paused ? "Resume the treasury" : "Pause the treasury"}</h3><p>${o.paused ? "Payments can settle again within policy." : "Stops every payment from settling until an owner resumes it."}</p></div>${actionArea(`${o.slot}-pause`, [pauseAct], Object.assign({ tryIdx: o.paused || ws ? null : 0 }, q))}</div>
+    ${o.agentCtl ? h`<div class="ocrow"><div class="oc-t"><h3>${o.agent ? `Revoke ${AGENT.name}` : `Restore ${AGENT.name}`}</h3><p>${o.agent ? h`Stops ${acct(o.agent)} from recording or paying bills. Owners can restore it later.` : "After changing the agent, re-run setup to re-bind the engine secret, or the agent’s requests will fail."}</p></div>${actionArea(`${o.slot}-agent`, [agentAct], Object.assign({ fields: o.agent ? "" : () => ocFld(`${pre}-agent`, "Agent account", parent ? "agent." + parent : "") }, q))}</div>` : ""}
+    <div class="ocrow"><div class="oc-t"><h3>Recover funds</h3><p>Move ${tok()} out of the treasury yourself. Capped by the balance, ${moneyT(o.bal, tok())}.</p></div>${actionArea(`${o.slot}-recover`, [recoverAct(o.bal, o.sp, pre)], Object.assign({ clear: [`${pre}-amt`, `${pre}-amt2`], fields: () => h`<div class="ocgrid">${ocFld(`${pre}-amt`, `Amount (${tok()})`, "", ' inputmode="decimal"')}${ocFld(`${pre}-amt2`, "Type the amount again", "", ' inputmode="decimal"')}${ocFld(`${pre}-to`, "Send to", o.sendTo || owner)}</div>` }, q))}</div>`;
+}
+
+/* ---------- treasury pieces shared by the demo and workspace Treasury pages ---------- */
+const PRIO = ["critical", "high", "normal", "discretionary"];
+const PRIO_L = { critical: "Critical", high: "High", normal: "Normal", discretionary: "Optional" };
+const prioSort = (a, b) => (PRIO.indexOf(a) + 1 || 9) - (PRIO.indexOf(b) + 1 || 9);
+const tok = () => (MODE === "ws" ? NET.token : symbol());
+const toBase6 = (s) => { const [w, d = ""] = String(s).split("."); return (BigInt(w) * 1000000n + BigInt((d + "000000").slice(0, 6))).toString(); };
+const amtOK = (s) => /^\d+(\.\d{1,6})?$/.test(s) && Number(s) > 0;
+const ocFld = (id, label, val, extra = "") => h`<div class="ocf"><label for="${id}">${label}</label><input id="${id}" name="${id}" class="ocinp" autocomplete="off" spellcheck="false" value="${FIELD_VALS[id] != null ? FIELD_VALS[id] : val}"${raw(extra)}></div>`;
+// Release: an owner closes an accepted bill for good. `after` is the free-to-spend change where it is known.
+const releaseAct = (id, after) => ({ method: "close_commitment", args: { commitment_id: String(id) }, label: "Release", tone: "secondary", warn: h`This closes the bill permanently; Takara won’t pay it.${after ? h` ${after}` : ""} This can’t be undone.` });
+// Recover: capped by the balance, never by free to spend, so it can use money set aside for bills.
+function recoverAct(bal, sp, pre) {
+  return { method: "recover", label: "Recover funds", tone: "secondary", build: () => {
+    const raw1 = String($(`#${pre}-amt`).value).replace(/,/g, "").trim(), raw2 = String($(`#${pre}-amt2`).value).replace(/,/g, "").trim(), to = String($(`#${pre}-to`).value).trim().toLowerCase();
+    if (!amtOK(raw1)) return { error: "Enter an amount above 0, up to 6 decimals.", focus: `#${pre}-amt` };
+    if (Number.isFinite(bal) && Number(raw1) > bal) return { error: `The treasury holds ${moneyT(bal, tok())}.`, focus: `#${pre}-amt` };
+    if (raw2 !== raw1) return { error: "Type the same amount again to confirm.", focus: `#${pre}-amt2` };
+    const bad = to ? vAcct(to) : "Enter the account to send the funds to.";
+    if (bad) return { error: bad, focus: `#${pre}-to` };
+    return { args: { amount: toBase6(raw1), to } };
+  }, warn: (args) => {
+    const x = Number(args.amount) / 1e6, send = `Sends ${moneyT(x, tok())} to ${args.to}.`;
+    if (sp == null) return `${send} It may use money set aside for bills, which stays sealed, so those bills may not get paid.`;
+    const after = Math.round((sp - x) * 1e6) / 1e6, move = `Free to spend goes from ${moneyT(sp)} to ${moneyT(after)}.`;
+    return x > Math.max(sp, 0) ? `${send} This uses money set aside for bills. Those bills may not get paid. ${move}` : `${send} ${move}`;
+  } };
+}
+// Add funds: ft_transfer_call on the token the treasury holds, from the signed-in wallet. The treasury's
+// ft_on_transfer counts it. The wallet's token balance and the treasury's registration are read first.
+const FT = { key: null, st: null, bal: null, reg: null, slot: null };
+async function chainView(contract, method, args = {}) {
+  const init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "query", params: { request_type: "call_function", finality: "final", account_id: contract, method_name: method, args_base64: btoa(JSON.stringify(args)) } }) };
+  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) init.signal = AbortSignal.timeout(15000);
+  let j;
+  try { const r = await fetch(NET.rpc, init); j = await r.json(); }
+  catch { const e = new Error(`${netName()} didn’t answer. Check your connection and try again.`); e.status = 0; throw e; }
+  if (j.error || !j.result || !Array.isArray(j.result.result)) throw new Error(`${contract} didn’t answer on ${netName()}. ${j.error && j.error.cause ? humanCode(j.error.cause.name).toLowerCase() : "Try again in a moment"}.`);
+  return JSON.parse(new TextDecoder().decode(new Uint8Array(j.result.result)) || "null");
+}
+async function ftCheck(t) {
+  const key = `${WALLET.accountId}|${t.asset}|${t.id}`;
+  if (FT.key === key) return;
+  Object.assign(FT, { key, st: "loading", bal: null, reg: null });
+  try {
+    const [bal, reg] = await Promise.all([chainView(t.asset, "ft_balance_of", { account_id: WALLET.accountId }), chainView(t.asset, "storage_balance_of", { account_id: t.id })]);
+    if (FT.key !== key) return;
+    Object.assign(FT, { st: "ok", bal: /^\d+$/.test(String(bal)) ? String(bal) : "0", reg: reg != null });
+  } catch { if (FT.key === key) FT.st = "error"; }
+  if (FT.slot) paintTxSlot(FT.slot);
+}
+function ftLine(t) {
+  if (!WALLET.accountId || !t.asset) return "";
+  if (FT.key !== `${WALLET.accountId}|${t.asset}|${t.id}`) { setTimeout(() => ftCheck(t), 0); return h`<p class="txnote">Checking your wallet’s ${tok()} balance.</p>`; }
+  if (FT.st === "loading") return h`<p class="txnote">Checking your wallet’s ${tok()} balance.</p>`;
+  if (FT.st === "error") return h`<p class="txnote">Couldn’t read your wallet’s balance. The token contract still checks it when you send.</p>`;
+  return h`<p class="txnote">${acct(WALLET.accountId)} holds ${moneyT(Number(FT.bal) / 1e6, tok())}.${FT.reg ? "" : h` The treasury isn’t registered with ${acct(t.asset)}, so a transfer would bounce back.`}</p>`;
+}
+function addFundsArea(t, pre) {
+  if (!t) return "";
+  const slot = `${pre}-fund`; FT.slot = slot;
+  const act = { method: "ft_transfer_call", label: "Add funds", tone: "primary", build: () => {
+    const v = String($(`#${pre}-amt`).value).replace(/,/g, "").trim();
+    if (!amtOK(v)) return { error: "Enter an amount above 0, up to 6 decimals.", focus: `#${pre}-amt` };
+    if (!t.asset) return { error: "The treasury’s token isn’t known yet. Try again in a moment." };
+    if (FT.key === `${WALLET.accountId}|${t.asset}|${t.id}` && FT.st === "ok") {
+      if (BigInt(toBase6(v)) > BigInt(FT.bal)) return { error: `Your wallet holds ${moneyT(Number(FT.bal) / 1e6, tok())}.`, focus: `#${pre}-amt` };
+      if (!FT.reg) return { error: `The treasury isn’t registered with ${t.asset}, so the transfer would bounce back.` };
+    }
+    return { args: { receiver_id: t.id, amount: toBase6(v), msg: "" } };
+  }, warn: (args) => `Sends ${moneyT(Number(args.amount) / 1e6, tok())} from ${WALLET.accountId} to the treasury, through the token contract ${t.asset}. Only an owner can move it out again, with Recover.` };
+  return h`<p class="oc-d">Send ${tok()} from your wallet to the treasury. Anyone can add funds; it counts toward the balance once it lands.</p>
+    ${actionArea(slot, [act], { need: "any", compact: true, quiet: true, clear: [`${pre}-amt`], label: "the treasury", fields: () => h`<div class="ocgrid">${ocFld(`${pre}-amt`, `Amount (${tok()})`, "", ' inputmode="decimal"')}</div>${ftLine(t)}` })}
+    <div class="formfoot"><button class="btn btn-secondary btn-sm" type="button" data-act="copy" data-v="${t.id}">${IC.copy()}Copy treasury address</button></div>`;
+}
+const holdingsBody = (t) => h`<p class="hold"><b>100% ${tok()}</b>${t.asset ? h` (${acct(t.asset)})` : ""} in 1 treasury contract, ${acct(t.id)}.</p>
+  <p class="sm muted" style="margin-top:8px">Everything sits in one token and one contract. ${ext(ADDRURL(t.id), "View on the explorer")}</p>`;
+// c: the treasury's get_config; pol: the demo's opened policy, when there is one.
+function controlsBody(c, pol) {
+  const sg = c.signers || [], thr = Number(c.threshold) || 1;
+  return h`<dl class="ddl">
+    <dt>Owners</dt><dd>${join((c.owners || []).map(acct), ", ")}</dd>
+    <dt>Signers</dt><dd>${sg.length ? join(sg.map(acct), ", ") : "None"}</dd>
+    <dt>Policy changes</dt><dd>${thr} of ${plural(sg.length, "signer")} must sign</dd>
+    <dt>AI agent</dt><dd>${c.agent ? h`${st("Active", "good")} ${acct(c.agent)}` : st("Revoked", "bad")}</dd>
+    <dt>Treasury</dt><dd>${c.paused ? st("Paused", "bad") : st("Running", "good")}</dd>
+    <dt>Max per payment</dt><dd>${moneyT(Number(c.max_payout) / 1e6, tok())}</dd>
+    ${pol ? h`<dt>Auto-pay limit</dt><dd>${moneyT(pol.max_auto_pay)}</dd><dt>Cooling-off</dt><dd>${plural(Number(pol.cooling_off_hours), "hour")} after a payout change</dd>` : ""}</dl>`;
 }
 /* ---------- legacy redirect returns and lost requests ---------- */
 function walletBoot() {
@@ -3982,7 +4235,7 @@ function tourOnView(r) {
   // first-use explanations moved out of the page copy (docs/ux/declutter-plan.md); at most one shows per view
   const hrs = S.policy.data ? S.policy.data.cooling_off_hours : null;
   if (r.view === "approvals" && !readOnlyLens()) hint("approve", ".qsec .ap", "Approving opens your wallet to sign. Rejecting asks for a short reason, so the sender knows what to fix.", { title: "Approving a bill" });
-  if (r.view === "money") hint("money", ".seg[aria-label=\"Status\"]", "A received bill costs nothing. Only Reserved bills reduce what you can spend.", { title: "Bill status" });
+  if (r.view === "money") hint("money", ".seg[aria-label=\"Status\"]", "A received bill costs nothing. Only bills set aside reduce what you can spend.", { title: "Bill status" });
   if (r.view === "vendors") hint("vendors", ".tblbox", `A payout address can’t change without a Signer and a ${hrs != null ? plural(hrs, "hour") : "safety"} wait.`, { title: "Payout addresses" });
   if (r.view === "alerts" && lens() !== "member") hint("alerts", "#al-live", `What needs attention right now, worked out live from the treasury.`, { title: "Alerts" });
   if (r.view === "people") hint("people", ".roles", "Owner and Signer powers are enforced by the treasury contract, not by this app.", { title: "Roles" });
@@ -3998,7 +4251,7 @@ function tourOnView(r) {
 }
 function tourOnDrawer(kind) {
   VIEW_N++;
-  if (kind === "bills") hint("bill", "#drawer .tl", NET.settleMovesTokens ? "Every bill moves from Received to Reserved to Paid. Paid means the USDC was sent on chain." : "Every bill moves from Received to Reserved to Settled. Settled means marked paid on the ledger.", { title: "How a bill moves", delay: 320 });
+  if (kind === "bills") hint("bill", "#drawer .tl", NET.settleMovesTokens ? "Every bill moves from Received to Set aside to Paid. Paid means the USDC was sent on chain." : "Every bill moves from Received to Set aside to Settled. Settled means marked paid on the ledger.", { title: "How a bill moves", delay: 320 });
 }
 function tourOnDock() {
   VIEW_N++;
@@ -4050,11 +4303,11 @@ document.addEventListener("visibilitychange", () => { if (MODE === "demo" && !do
    Workspace data never touches the chain. A linked treasury is read live from the chain by its contract id. */
 const WS = {
   boot: "idle", note: null, gateErr: null, token: null, acct: null, memberships: [], bizId: null, biz: null, me: null, counts: null,
-  members: null, subs: null, bills: null, invites: null, schedule: null, alerts: null, activity: null, tre: null,
+  members: null, subs: null, bills: null, invites: null, schedule: null, alerts: null, activity: null, tre: null, trc: null, treShow: null,
   st: {}, errs: {}, inviteCode: null, invite: null, inviteErr: null, intent: false, signing: false, signTry: 0,
   dev: false, devAccounts: [], step: 1, draft: {}, cf: null, imp: null,
 };
-const WS_DATA = ["members", "subs", "bills", "invites", "schedule", "alerts", "activity", "tre"];
+const WS_DATA = ["members", "subs", "bills", "invites", "schedule", "alerts", "activity", "tre", "trc"];
 const wsDlg = $("#wsdlg");
 const SESSION_KEY = () => `takara.session.${NET.id}`;
 const BIZ_KEY = () => `takara.biz.${NET.id}`;
@@ -4148,7 +4401,7 @@ async function wsApi(path, opt = {}) {
 /* ---------- sections: each re-renders when its data arrives (the workspace twin of sec()) ---------- */
 let WSEC = [];
 let WS_GEN = 0; // bumps when the business changes, so a late answer for the old one is dropped
-const WS_ERR = { members: "Couldn’t load the team.", subs: "Couldn’t load subscriptions.", bills: "Couldn’t load bills.", invites: "Couldn’t load open invites.", schedule: "Couldn’t load the schedule.", alerts: "Couldn’t load alerts.", activity: "Couldn’t load activity.", tre: "Couldn’t read the treasury on chain." };
+const WS_ERR = { members: "Couldn’t load the team.", subs: "Couldn’t load subscriptions.", bills: "Couldn’t load bills.", invites: "Couldn’t load open invites.", schedule: "Couldn’t load the schedule.", alerts: "Couldn’t load alerts.", activity: "Couldn’t load activity.", tre: "Couldn’t read the treasury on chain.", trc: "Couldn’t read the treasury’s bills on chain." };
 function wsec(id, deps, render, skel, after) { WSEC.push({ id, deps: deps.filter(wsAllowed), render, skel, after }); return h`<div data-wsec="${id}"></div>`; }
 const wsReady = (k) => WS.st[k] === "ok" || WS.st[k] === "refreshing";
 const wsErrBlock = (k) => h`<div class="errblk" role="alert"><p class="et">${WS_ERR[k]}</p><p>${(WS.errs[k] && WS.errs[k].message) || "Unknown error."}</p><button class="btn btn-secondary btn-sm" type="button" data-act="ws-retry" data-k="${k}">Try again</button></div>`;
@@ -4160,7 +4413,9 @@ function wsFill(s) {
   el.removeAttribute("aria-busy");
   const open = new Set($$("details[open][data-k]:not(.menu)", el).map((d) => d.dataset.k));
   const a = document.activeElement, fk = a && el.contains(a) && a.dataset ? a.dataset.fk : null;
+  const keep = keepInputs(el); // a chain refresh must not wipe an amount someone is typing
   el.innerHTML = part(s.render());
+  keep();
   open.forEach((k) => { const d = $(`details[data-k="${CSS.escape(k)}"]`, el); if (d) d.open = true; });
   if (fk) { const f = $(`[data-fk="${CSS.escape(fk)}"]`, el); if (f) f.focus({ preventScroll: true }); }
   if (s.after) s.after(el);
@@ -4168,14 +4423,14 @@ function wsFill(s) {
 const WS_EP = { members: () => BZ("/members"), subs: () => BZ("/subs"), bills: () => BZ("/bills"), invites: () => BZ("/invites"), schedule: () => BZ("/schedule?days=60"), alerts: () => BZ("/alerts"), activity: () => BZ("/activity") };
 const WS_ARR = { members: ["members", "items"], subs: ["subs", "subscriptions", "items"], bills: ["bills", "items"], invites: ["invites", "items"], schedule: ["schedule", "items"], alerts: ["alerts", "items"], activity: ["activity", "items", "log"] };
 // Only ask for what the role may read: an employee never fires subscription or bill calls.
-const wsAllowed = (k) => (k === "tre" ? !!(WS.biz && WS.biz.treasury && WS.biz.treasury.contract) : k === "invites" ? canAdmin() : ["subs", "bills", "activity"].includes(k) ? canMoney() : true);
+const wsAllowed = (k) => (k === "tre" || k === "trc" ? !!(WS.biz && WS.biz.treasury && WS.biz.treasury.contract) && !isEmp() : k === "invites" ? canAdmin() : ["subs", "bills", "activity"].includes(k) ? canMoney() : true);
 async function wsLoad(k, { quiet = false } = {}) {
   if (!wsAllowed(k) || !WS.bizId) return;
   const gen = WS_GEN, had = WS[k] != null;
   WS.st[k] = had ? "refreshing" : "loading";
   if (!had) wsOnData(k);
   try {
-    const v = k === "tre" ? await wsTreasuryRead(WS.biz.treasury.contract) : arr(await wsApi(WS_EP[k]()), ...WS_ARR[k]);
+    const v = k === "tre" ? await wsTreasuryRead(WS.biz.treasury.contract) : k === "trc" ? await wsTreasuryBills(WS.biz.treasury.contract) : arr(await wsApi(WS_EP[k]()), ...WS_ARR[k]);
     if (gen !== WS_GEN) return;
     WS[k] = v; WS.st[k] = "ok"; delete WS.errs[k];
   } catch (e) {
@@ -4201,11 +4456,22 @@ async function wsReloadBiz() {
 
 /* ---------- a linked treasury, read live from the chain by its contract id ---------- */
 async function wsTreasuryRead(contract) {
-  const init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "query", params: { request_type: "call_function", finality: "final", account_id: contract, method_name: "get_config", args_base64: "e30=" } }) };
-  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) init.signal = AbortSignal.timeout(15000);
-  const r = await fetch(NET.rpc, init); const j = await r.json();
-  if (j.error || !j.result || !Array.isArray(j.result.result)) throw new Error(`${contract} didn’t answer on ${netName()}. ${j.error && j.error.cause ? humanCode(j.error.cause.name).toLowerCase() : "Try again in a moment"}.`);
-  return { cfg: JSON.parse(new TextDecoder().decode(new Uint8Array(j.result.result))), at: Date.now() };
+  const cfg = await chainView(contract, "get_config");
+  if (!cfg || !Array.isArray(cfg.owners)) throw new Error(`${contract} didn’t answer like a Takara treasury on ${netName()}.`);
+  return { cfg, at: Date.now() };
+}
+// Every commitment, 100 per page (the contract's cap), up to 1,000. States, priority and flags are public; amounts are sealed.
+async function wsTreasuryBills(contract) {
+  const list = []; let capped = false;
+  for (let from = 0, n = 0; ; n++) {
+    if (n === 10) { capped = true; break; }
+    const page = await chainView(contract, "list_commitments", { from: String(from), limit: 100 });
+    if (!Array.isArray(page)) throw new Error(`${contract} didn’t list its bills.`);
+    for (const c of page) list.push({ id: String(c.id), state: c.state, priority: c.priority, flags: Number(c.flags) || 0, accepted_by: c.accepted_by || null, vendor_change: c.vendor_change != null });
+    if (page.length < 100) break;
+    from = Number(page[page.length - 1].id) + 1;
+  }
+  return { list, capped, at: Date.now() };
 }
 
 /* ---------- session ---------- */
@@ -4219,12 +4485,13 @@ function wsSession() {
 function wsResetBiz() {
   WS_GEN++; WS.bizId = null; WS.biz = null; WS.me = null; WS.counts = null;
   for (const k of WS_DATA) WS[k] = null;
-  WS.st = {}; WS.errs = {}; CHAT.msgs = []; navBuilt = null;
+  WS.st = {}; WS.errs = {}; WS.treShow = null; CHAT.msgs = []; navBuilt = null;
+  for (const k in TX) delete TX[k];
 }
 function wsSignOut(note) {
   store.del(SESSION_KEY());
   WS.token = null; WS.acct = null; WS.memberships = []; WS.intent = false; WS.signing = false; WS.gateErr = null; WS.note = note || null;
-  wsResetBiz(); closeDialogs(); closeDock(); tourEnd(true); hintClose();
+  wsResetBiz(); closeDialogs(); closeDock(); tourEnd(true); hintClose(); INTENT = null;
   if (window.TW && window.TW.state && window.TW.state.accountId) window.TW.disconnect().catch(() => { /* already gone */ });
   history.replaceState(null, "", location.pathname + location.search);
   wsGate("welcome");
@@ -4287,9 +4554,32 @@ async function wsDevCheck() {
   } catch { /* no dev flag */ }
 }
 function wsOnWallet(d) {
+  const same = d.accountId && d.accountId === WALLET.accountId;
   WALLET = { status: d.status, accountId: d.accountId || null, walletName: d.walletName || null, check: d.accountId ? "ok" : null };
+  if (!same) for (const k in TX) delete TX[k];
   if (d.accountId && WS.intent && !WS.signing) { WS.intent = false; wsSignIn(d.accountId); return; }
   if (WS.boot === "welcome" && !WS.signing) wsGate("welcome", { focus: false });
+  if (WS.boot !== "ready") return;
+  wsOnData("tre"); wsOnData("trc"); // treasury buttons follow the wallet
+  if (INTENT && WALLET.accountId) { // resume the treasury action someone clicked before connecting
+    const it = INTENT; INTENT = null;
+    setTimeout(() => { const b = $(`[data-act="tx-start"][data-slot="${CSS.escape(it.slot)}"][data-i="${it.i}"]`); if (b && !b.disabled) { b.scrollIntoView({ block: "center" }); startTx(b); } else if (b) b.focus(); }, 120);
+  }
+}
+// Connect a wallet to sign a treasury action. Unlike sign-in, nothing is signed here and the session stays as it is.
+function wsWalletSheet(from) {
+  if (!window.TW) return toast("Wallets are still loading. Try again in a moment.");
+  const err = preDlg._err; preDlg._err = null; preDlg._need = "tx";
+  const list = walletChoices();
+  $("#pre-body").innerHTML = part(h`<h2 id="pre-title" tabindex="-1">Connect your wallet to sign</h2><p class="lead">Treasury actions are signed in your wallet as ${acct(WS.acct)}. Takara prepares the transaction and your wallet shows it before anything is sent.</p>
+    ${err ? h`<div class="dalert wl-err" role="alert"><span>${err.text}</span></div>` : ""}
+    <p class="wl-h" id="wl-h">Choose your wallet</p>
+    <div class="wl" role="group" aria-labelledby="wl-h">${list.map((w) => h`<button type="button" data-act="wal-pick" data-id="${w.id}"><img src="${w.icon}" alt="" width="32" height="32"><span><span class="n">${w.name}</span><span class="s">${w.sub}</span></span>${w.rec ? h`<span class="rec">Recommended</span>` : ""}</button>`)}</div>
+    <p class="wl-adv">Your key stays in your wallet. <button class="linkbtn" type="button" data-act="wal-pick" data-id="near-cli">Advanced: sign with NEAR CLI</button></p>
+    <div class="dfoot"><button class="btn btn-secondary" type="button" data-act="pre-close">Not now</button></div>`);
+  preDlg._from = from || document.activeElement;
+  if (!preDlg.open) preDlg.showModal();
+  const first = $('#presheet .wl [data-act="wal-pick"]'); if (first) first.focus();
 }
 function wsAfterConnect() { waitFor(() => window.TW && window.TW.state && window.TW.state.accountId, 5000, (acc) => { if (acc && WS.intent && !WS.signing) { WS.intent = false; wsSignIn(acc); } else WS.intent = false; }); }
 function wsSignInSheet(from) {
@@ -4423,7 +4713,7 @@ function wsGateBody(kind, opts) {
 /* ---------- chrome: business block, nav, tab bar, account, More sheet ---------- */
 function wsNavItems() {
   if (isEmp()) return [["me", "My pay", "wallet"]];
-  return [["home", "Home", "overview"], ["subscriptions", "Subscriptions", "plan"], ["bills", "Bills", "money"], ["team", "Team", "people"], ["activity", "Activity", "reports"], ["settings", "Settings", "policy"]];
+  return [["home", "Home", "overview"], ["subscriptions", "Subscriptions", "plan"], ["bills", "Bills", "money"], ["treasury", "Treasury", "treasury"], ["team", "Team", "people"], ["activity", "Activity", "reports"], ["settings", "Settings", "policy"]];
 }
 const wsTabs = () => (isEmp() ? ["me"] : ["home", "subscriptions", "bills"]);
 const wsHome = () => (isEmp() ? "me" : "home");
@@ -4498,7 +4788,7 @@ function wsParse() {
   let hs = location.hash.replace(/^#/, ""); if (!hs.startsWith("/")) hs = "/";
   const qi = hs.indexOf("?"), path = qi >= 0 ? hs.slice(0, qi) : hs, params = new URLSearchParams(qi >= 0 ? hs.slice(qi + 1) : "");
   let view = path.split("/").filter(Boolean)[0] || "";
-  const allowed = isEmp() ? ["me"] : ["home", "subscriptions", "bills", "team", "activity", "settings", "ask"];
+  const allowed = isEmp() ? ["me"] : ["home", "subscriptions", "bills", "treasury", "team", "activity", "settings", "ask"];
   if (!allowed.includes(view)) { view = wsHome(); params.forEach((v, k) => params.delete(k)); }
   return { view, params, key: view + "?" + params.toString() };
 }
@@ -4583,7 +4873,7 @@ WSV.home = {
       <div class="c4 stack">
         <section class="panel" aria-labelledby="mc-h"><div class="panel-h"><h2 id="mc-h">Subscriptions</h2><a class="more" href="#/subscriptions">All</a></div>${wsec("mcost", ["subs"], wsMonthly, () => skRows(1, 72))}</section>
         <section class="panel" aria-labelledby="al-h"><div class="panel-h"><h2 id="al-h">Alerts</h2></div>${wsec("alerts", ["alerts", "members"], wsAlertsBody, () => skRows(2, 52))}</section>
-        ${tre ? h`<section class="panel" aria-labelledby="tr-h"><div class="panel-h"><h2 id="tr-h">Treasury</h2><span class="sm muted">On chain</span></div>${wsec("tre", ["tre", "schedule"], wsTreasuryBody, () => skRows(2, 56))}</section>` : isOwnerWS() ? h`<section class="panel" aria-labelledby="tr-h"><div class="panel-h"><h2 id="tr-h">Treasury</h2></div>${wsEmpty("If your business has a Takara treasury on NEAR, link it to see its balance here, read live from the chain.", h`<a class="btn btn-secondary btn-sm" href="#/settings?focus=treasury">Link a treasury</a>`)}</section>` : ""}
+        ${tre ? h`<section class="panel" aria-labelledby="tr-h"><div class="panel-h"><h2 id="tr-h">Treasury</h2><a class="more" href="#/treasury">Open</a></div>${wsec("tre", ["tre", "schedule"], wsTreasuryBody, () => skRows(2, 56))}</section>` : isOwnerWS() ? h`<section class="panel" aria-labelledby="tr-h"><div class="panel-h"><h2 id="tr-h">Treasury</h2></div>${wsEmpty("If your business has a Takara treasury on NEAR, link it to see its balance here, read live from the chain.", h`<a class="btn btn-secondary btn-sm" href="#/settings?focus=treasury">Link a treasury</a>`)}</section>` : ""}
         <section class="panel" aria-labelledby="tm-h"><div class="panel-h"><h2 id="tm-h">Team</h2><a class="more" href="#/team">Team</a></div>${wsec("teamsum", ["members"], wsTeamSum, () => skRows(1, 56))}</section>
       </div>
     </div>`;
@@ -4662,6 +4952,93 @@ function wsTreasuryBody() {
   return h`<div class="wsfig" style="padding-bottom:12px"><p class="fig-l">In treasury</p><p class="fig-v">${wsNum(bal)}<span class="u"> ${NET.token}</span></p><p class="fig-c">${c.paused ? "Paused by an owner" : "Running"} · read live from ${acct(t.contract)}</p></div>
     <dl class="ddl" style="padding:0 24px 12px"><dt>Set aside</dt><dd>Sealed</dd><dt>Free to spend</dt><dd>Sealed</dd><dt>Planned, 60 days</dt><dd>${wsMoney(planned)}</dd></dl>
     <p class="wsplan" style="padding-bottom:20px">Set aside and free to spend are worked out inside the treasury’s engine and stay sealed. Planned comes from your schedule here, not from the chain. ${ext(ADDRURL(t.contract), "View the contract")}</p>`;
+}
+
+/* ---------- Treasury: the linked contract read live, what it has set aside, and owner actions (docs/treasury-research.md §2).
+   Amounts inside the treasury are sealed on chain, so set aside and free to spend are never guessed here. ---------- */
+const wsLinked = () => !!(WS.biz && WS.biz.treasury && WS.biz.treasury.contract);
+const wsChainOwner = () => !!(WS.tre && WS.tre.cfg && (WS.tre.cfg.owners || []).includes(WS.acct));
+WSV.treasury = {
+  title: "Treasury", h1: "Treasury",
+  desc: () => (wsLinked() ? h`Read live from ${acct(WS.biz.treasury.contract)} on ${netName()}.` : "Your business’s money on chain, and what’s coming up."),
+  body: () => {
+    const up = h`<section class="panel" aria-labelledby="tu-h"><div class="panel-h"><h2 id="tu-h">Coming up, next 30 days</h2><a class="more" href="#/home">Home</a></div>${wsec("tre-up", ["schedule"], wsTreComing, () => skRows(3, 52))}</section>`;
+    if (!wsLinked()) return h`<div class="g12"><div class="c8 stack">
+      <section class="panel" aria-labelledby="tl-h"><div class="panel-h"><h2 id="tl-h">No treasury linked</h2></div><div class="panel-b"><p style="color:var(--ink-2);max-width:64ch">Link your business’s Takara treasury on NEAR to see its balance, the bills it has set aside, and to release funds from here. It’s optional. Takara reads it live from the chain and never holds your keys.</p>
+        <div class="formfoot">${isOwnerWS() ? h`<a class="btn btn-primary btn-sm" href="#/settings?focus=treasury">Link a treasury</a>` : h`<p class="sm muted">Only an owner can link one, in Settings.</p>`}</div></div></section>
+      ${up}</div></div>`;
+    return h`<div class="g12">
+      <div class="c8 stack">
+        <section class="panel" aria-labelledby="tb-h"><h2 class="vh" id="tb-h">Balance</h2>${wsec("tre-head", ["tre"], wsTreHead, () => h`<div class="hero-in">${skBar("120px", 12)}${skBar("220px", 44, "margin-top:10px")}</div>`)}</section>
+        <section class="panel" aria-labelledby="ta-h"><div class="panel-h"><h2 id="ta-h">Set aside and waiting</h2><span class="sm muted">From the chain</span></div>${wsec("tre-alloc", ["tre", "trc"], wsTreAlloc, () => skRows(3, 56))}</section>
+        ${up}
+      </div>
+      <div class="c4 stack">
+        <section class="panel" aria-labelledby="tg-h"><div class="panel-h"><h2 id="tg-h">Emergency fund goal</h2></div>${wsec("tre-goal", ["tre", "schedule"], wsTreGoal, () => skRows(1, 72))}</section>
+        <section class="panel" aria-labelledby="to-h"><div class="panel-h"><h2 id="to-h">Owner actions</h2>${IC.lock(16)}</div>${wsec("tre-own", ["tre"], wsTreOwner, () => skRows(2, 56))}</section>
+        <section class="panel" aria-labelledby="tf-h"><div class="panel-h"><h2 id="tf-h">Add funds</h2></div>${wsec("tre-fund", ["tre"], () => h`<div class="panel-b">${addFundsArea(txCtx(), "wf")}</div>`, () => skRows(1, 56))}</section>
+        <section class="panel" aria-labelledby="th-h"><div class="panel-h"><h2 id="th-h">Holdings</h2></div>${wsec("tre-hold", ["tre"], () => h`<div class="panel-b">${holdingsBody(txCtx())}</div>`, () => skRows(1, 40))}</section>
+        <section class="panel" aria-labelledby="tc-h"><div class="panel-h"><h2 id="tc-h">Controls</h2></div>${wsec("tre-ctl", ["tre"], () => h`<div class="panel-b">${controlsBody(WS.tre.cfg, null)}</div>`, () => skRows(4, 28))}</section>
+      </div></div>`;
+  },
+  after: () => { if (wsLinked()) { wsNeed(["tre", "trc"]); wsRefresh(["tre", "trc"]); } },
+};
+function wsTreHead() {
+  const c = WS.tre.cfg, bal = Number(c.balance) / 1e6;
+  return h`<div class="hero-in"><p class="hl-label">Balance</p><p class="hl-val">${wsNum(bal)}<span class="u">${THIN}${NET.token}</span></p>
+    <p class="hl-sub">${c.paused ? h`<span class="t-od">Paused by an owner: no payment can settle.</span>` : "Running"} · read ${relTime(WS.tre.at)}</p>
+    <p class="trseal sm">${IC.lock(14)}<span><b>Set aside</b> and <b>free to spend</b>: Sealed on chain. Only the business’s own engine key can open the amounts.</span></p></div>`;
+}
+const accByChain = (c) => (c.accepted_by === "policy" ? "the AI agent, within policy" : c.accepted_by && c.accepted_by.signer ? h`a signer, ${acct(c.accepted_by.signer)}` : null);
+function wsTreAlloc() {
+  const all = WS.trc.list, owner = wsChainOwner(), lim = WS.treShow || (WS.treShow = { acc: 25, wait: 25 });
+  const acc = all.filter((c) => c.state === "accepted").sort((a, b) => prioSort(a.priority, b.priority) || Number(a.id) - Number(b.id));
+  const wait = all.filter((c) => c.state === "claimed").sort((a, b) => Number(a.id) - Number(b.id));
+  const paid = all.filter((c) => c.state === "settled").length, closed = all.filter((c) => c.state === "closed").length;
+  if (!all.length) return wsEmpty("No bills on this treasury yet. A bill shows here as waiting when it’s recorded, then as set aside once it’s accepted.");
+  const meta = (c, first) => join([first, `${PRIO_L[c.priority] || cap(String(c.priority || ""))} priority`, ...issueList(flagsFromBits(c.flags))], " · ");
+  const accRow = (c) => h`<li class="trr"><div class="trr-1"><span class="trn">Bill #${c.id}</span>${st("Set aside", "good")}</div>
+    <p class="trr-m">${meta(c, "Set aside: amount sealed")}${accByChain(c) ? h` · accepted by ${accByChain(c)}` : ""}</p>
+    ${owner ? actionArea(`wsr-${c.id}`, [releaseAct(c.id, null)], { need: "owner", compact: true, quiet: true, label: `bill #${c.id}` }) : ""}</li>`;
+  const waitRow = (c) => h`<li class="trr"><div class="trr-1"><span class="trn">Bill #${c.id}</span>${st("Waiting", "wait")}</div><p class="trr-m">${meta(c, "Not set aside: no money held until it’s accepted")}</p></li>`;
+  const more = (k, n) => (n > lim[k] ? h`<div class="trmore"><button class="btn btn-secondary btn-sm" type="button" data-act="ws-tre-more" data-v="${k}">Show ${Math.min(25, n - lim[k])} more</button> <span class="sm muted">${lim[k]} of ${n} shown</span></div>` : "");
+  return h`<p class="up-sum">${plural(acc.length, "bill")} set aside · ${wait.length} waiting · ${paid} paid · ${closed} closed${WS.trc.capped ? " · showing the first 1,000" : ""}. States and priority are public on chain; amounts, payees and due dates stay sealed.</p>
+    ${owner ? "" : h`<p class="up-sum">Only an owner of the treasury on chain can release a bill: ${join((WS.tre.cfg.owners || []).map(acct), ", ")}.</p>`}
+    <h3 class="sech trh">Set aside <span class="muted mono">${acc.length}</span></h3>
+    ${acc.length ? h`<ul class="trl">${acc.slice(0, lim.acc).map(accRow)}</ul>${more("acc", acc.length)}` : h`<p class="empty">Nothing set aside. A bill is set aside once a signer or the AI agent accepts it.</p>`}
+    <h3 class="sech trh">Waiting <span class="muted mono">${wait.length}</span></h3>
+    ${wait.length ? h`<ul class="trl">${wait.slice(0, lim.wait).map(waitRow)}</ul>${more("wait", wait.length)}` : h`<p class="empty">No bill is waiting.</p>`}`;
+}
+function wsTreComing() {
+  const od = schedOver(), wk = schedAhead(30), list = [...od, ...wk];
+  if (!list.length) return wsEmpty((WS.subs || []).length || (WS.bills || []).length ? "Nothing is due in the next 30 days." : "Nothing planned yet. Subscriptions, bills and pay schedules show up here when they’re due.", (WS.subs || []).length ? "" : addSubBtn("Add a subscription", "btn-secondary"));
+  const head = list.slice(0, 8), rest = list.slice(8);
+  return h`<p class="up-sum">${od.length ? h`<span class="od">${od.length} overdue.</span> ` : ""}<b>Planned, not set aside: ${wsMoneyT(sumM(list))}</b> across ${plural(list.length, "payment")}. From your schedule here; it isn’t money held in the treasury.</p>
+    <ul class="rows">${head.map((x, i) => schedRow(x, i < od.length))}</ul>
+    ${rest.length ? h`<details class="disc" data-k="tre-up-more" style="padding:0 24px 16px"><summary>${IC.chev()}Show ${rest.length} more</summary><ul class="rows" style="padding:4px 0 0">${rest.map((x, i) => schedRow(x, i + 8 < od.length))}</ul></details>` : ""}`;
+}
+function wsTreGoal() {
+  const goal = Number(WS.biz.reserveTargetDays) || 0, bal = Number(WS.tre.cfg.balance) / 1e6, planned = sumM(schedAhead(30)), daily = planned / 30;
+  const cover = daily > 0 ? Math.floor(bal / daily) : null;
+  const btn = canAdmin() ? h`<div class="formfoot" style="margin-top:12px"><button class="btn btn-secondary btn-sm" type="button" data-act="ws-goal">${goal ? "Change goal" : "Set a goal"}</button></div>` : "";
+  return h`<div class="panel-b goal">
+    <p class="fig-l">${goal ? "Your goal" : "No goal set"}</p>${goal ? h`<p class="fig-v">${num(goal)}<span class="u"> days of costs</span></p>` : ""}
+    ${cover == null ? h`<p class="fig-c">Nothing is planned in the next 30 days, so there’s no daily cost to measure the balance against.</p>`
+      : h`<p class="fig-c" style="color:var(--ink-2)">Balance covers <b>${num(cover)} ${cover === 1 ? "day" : "days"}</b> of planned costs, from ${wsMoneyT(planned)} planned in the next 30 days. It includes money set aside for bills.</p>
+        ${goal ? h`<div class="meter" role="img" aria-label="${num(cover)} of ${num(goal)} days"><span style="width:${Math.min(100, Math.round(cover / goal * 100))}%"></span></div><p class="fig-c">${cover >= goal ? "At or above your goal." : `${num(goal - cover)} days short of your goal, about ${wsMoneyT((goal - cover) * daily)}.`}</p>` : ""}`}
+    <p class="sm muted" style="margin-top:12px">Many small businesses aim to keep 3 to 6 months of costs in reserve. That’s common advice; the goal is yours to set.</p>${btn}</div>`;
+}
+function wsTreOwner() {
+  const c = WS.tre.cfg, t = txCtx();
+  if (!wsChainOwner()) return h`<div class="panel-b"><p class="oc-d">Only an owner of the treasury on chain can pause it or recover funds: ${join((c.owners || []).map(acct), ", ")}. You’re signed in as ${acct(WS.acct)}.</p></div>`;
+  return h`<div class="panel-b">${ownerControls({ paused: !!c.paused, agent: c.agent, owners: c.owners || [], signers: c.signers || [], treasury: t.id, bal: t.balance, sp: null, agentCtl: false, pre: "wo", slot: "wso", sendTo: WS.acct })}</div>`;
+}
+function wsGoalDialog() {
+  const g = WS.biz.reserveTargetDays || "";
+  wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">Emergency fund goal</h2><p class="lead">How many days of planned costs you want the treasury balance to cover. Takara compares it with your schedule; it doesn’t move any money.</p>
+    <form class="wsform" data-wsform="goal" novalidate>${wfld("gf-days", "Goal, in days", winp("gf-days", "days", g, 'type="number" inputmode="numeric" min="1" max="730" step="1"', true), "Leave it empty to remove the goal. 90 to 180 days is about 3 to 6 months.")}
+    <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot" style="margin-top:4px"><button class="btn btn-secondary" type="button" data-act="ws-dlg-close">Cancel</button><button class="btn btn-primary" type="submit">Save goal</button></div></form>`, { narrow: true });
+  const i = $("#gf-days"); if (i) i.focus();
 }
 
 /* ---------- Subscriptions ---------- */
@@ -4967,7 +5344,7 @@ WSV.settings = {
         : h`<dl class="ddl"><dt>Name</dt><dd>${b.name}</dd><dt>Country</dt><dd>${countryName(b.country) || "Not set"}</dd><dt>Time zone</dt><dd>${(b.timezone || "UTC").replace(/_/g, " ")}</dd></dl><p class="sm muted" style="margin-top:12px">Owners and admins can change these.</p>`}
       </div></section>
       <section class="panel" aria-labelledby="st-h" id="treasury"><div class="panel-h"><h2 id="st-h">Treasury</h2></div><div class="panel-b">
-        ${t && t.contract ? h`<dl class="ddl"><dt>Contract</dt><dd>${acct(t.contract)}${copyBtn(t.contract, "treasury contract")}</dd>${t.linkedAt ? h`<dt>Linked</dt><dd>${wsTime(t.linkedAt)}${t.linkedBy ? h` by ${acct(t.linkedBy)}` : ""}</dd>` : ""}</dl><p class="sm muted" style="margin-top:12px">Home shows its balance, read live from ${netName()}. ${ext(ADDRURL(t.contract), "View on the explorer")}</p>${isOwnerWS() ? h`<div class="formfoot"><button class="btn btn-secondary btn-sm" type="button" data-act="ws-tre-unlink">Unlink treasury</button></div>` : ""}`
+        ${t && t.contract ? h`<dl class="ddl"><dt>Contract</dt><dd>${acct(t.contract)}${copyBtn(t.contract, "treasury contract")}</dd>${t.linkedAt ? h`<dt>Linked</dt><dd>${wsTime(t.linkedAt)}${t.linkedBy ? h` by ${acct(t.linkedBy)}` : ""}</dd>` : ""}</dl><p class="sm muted" style="margin-top:12px">Home and <a href="#/treasury">Treasury</a> show its balance, read live from ${netName()}. ${ext(ADDRURL(t.contract), "View on the explorer")}</p>${isOwnerWS() ? h`<div class="formfoot"><button class="btn btn-secondary btn-sm" type="button" data-act="ws-tre-unlink">Unlink treasury</button></div>` : ""}`
         : isOwnerWS() ? h`<p class="sm" style="color:var(--ink-2)">Link an existing Takara treasury contract on ${netName()}. Takara checks on chain that your account, ${acct(WS.acct)}, is one of its owners.</p>
           <form class="wsform" data-wsform="tre" novalidate>${wfld("tr-id", "Treasury contract", winp("tr-id", "contract", "", `autocomplete="off" spellcheck="false" placeholder="treasury.yourcompany.${NET.id === "mainnet" ? "near" : "testnet"}"`))}<p class="dalert" id="wd-err" role="alert" hidden></p><div><button class="btn btn-primary btn-sm" type="submit">Link treasury</button></div></form>`
         : h`<p class="sm muted">No treasury linked. Only an owner can link one.</p>`}
@@ -5159,7 +5536,12 @@ async function wsSubmit(f) {
   if (kind === "tre") {
     if (!wsVal(f, [["contract", (v) => (!v ? "Enter the treasury contract’s account." : vAcct(v))]])) return;
     const contract = fv(f, "contract").toLowerCase();
-    return wsSave(f, () => wsApi(BZ("/treasury"), { method: "POST", body: { contract } }), `Treasury linked: ${contract}.`, async (r) => { const b = one(r, "business"); if (b && b.id) WS.biz = b; else await wsReloadBiz(); WS.tre = null; WS.st.tre = null; wsNeed(["tre"]); wsRefresh(["activity"]); wsRerender(); });
+    return wsSave(f, () => wsApi(BZ("/treasury"), { method: "POST", body: { contract } }), `Treasury linked: ${contract}.`, async (r) => { const b = one(r, "business"); if (b && b.id) WS.biz = b; else await wsReloadBiz(); WS.tre = null; WS.st.tre = null; WS.trc = null; WS.st.trc = null; wsNeed(["tre"]); wsRefresh(["activity"]); wsRerender(); });
+  }
+  if (kind === "goal") {
+    if (!wsVal(f, [["days", (v) => (v === "" ? null : /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 730 ? null : "Enter a whole number of days from 1 to 730, or leave it empty.")]])) return;
+    const v = fv(f, "days"), days = v === "" ? null : Number(v);
+    return wsSave(f, () => wsApi(BZ(), { method: "PATCH", body: { reserveTargetDays: days } }), days ? `Goal saved: ${days} days of costs.` : "Goal removed.", (r) => { const b = one(r, "business"); WS.biz = b && b.id ? b : Object.assign({}, WS.biz, { reserveTargetDays: days || undefined }); WSEC.filter((s) => s.id === "tre-goal").forEach(wsFill); wsRefresh(["activity"]); });
   }
   if (kind === "impcheck") {
     const file = f.elements.file && f.elements.file.files && f.elements.file.files[0];
@@ -5226,7 +5608,10 @@ document.addEventListener("click", async (e) => {
     try { const res = await wsApi(BZ("/import"), { method: "POST", body: { what: "members", rows } }); WS.imp = { stage: "done", result: res, sent: ok }; wsImportDialog(); afterTeam(); }
     catch (er) { t.disabled = false; if (er.status !== 401) { const el = $("#wd-err"); if (el) { el.textContent = er.message; el.hidden = false; } } }
   }
-  else if (act === "ws-tre-unlink") { if (await wsConfirm({ title: "Unlink the treasury?", text: `Home stops showing ${WS.biz.treasury.contract}. Nothing changes on chain, and you can link it again later.`, ok: "Unlink" })) wsAct(null, () => wsApi(BZ("/treasury"), { method: "DELETE" }), "Treasury unlinked.", async (r) => { const b = one(r, "business"); if (b && b.id) WS.biz = b; else await wsReloadBiz(); if (WS.biz && WS.biz.treasury) WS.biz = Object.assign({}, WS.biz, { treasury: null }); WS.tre = null; WS.st.tre = null; wsRerender(); }); }
+  else if (act === "ws-tre-unlink") { if (await wsConfirm({ title: "Unlink the treasury?", text: `Home stops showing ${WS.biz.treasury.contract}. Nothing changes on chain, and you can link it again later.`, ok: "Unlink" })) wsAct(null, () => wsApi(BZ("/treasury"), { method: "DELETE" }), "Treasury unlinked.", async (r) => { const b = one(r, "business"); if (b && b.id) WS.biz = b; else await wsReloadBiz(); if (WS.biz && WS.biz.treasury) WS.biz = Object.assign({}, WS.biz, { treasury: null }); WS.tre = null; WS.st.tre = null; WS.trc = null; WS.st.trc = null; wsRerender(); }); }
+  else if (act === "ws-goal") wsGoalDialog();
+  else if (act === "ws-wallet") { preDlg._err = null; wsWalletSheet(t); }
+  else if (act === "ws-tre-more") { const k = t.dataset.v; const lim = WS.treShow; if (lim && lim[k] != null) { lim[k] += 25; WSEC.filter((s) => s.id === "tre-alloc").forEach(wsFill); } }
   else if (act === "ws-biz-del") {
     const name = WS.biz.name;
     if (!(await wsConfirm({ title: `Delete ${name}?`, text: "Its team, subscriptions, bills and activity are deleted for everyone. This can’t be undone.", ok: "Delete business", danger: true, typed: name }))) return;
@@ -5428,16 +5813,18 @@ window.TW = {
     try { await rpc("query", { request_type: "view_account", finality: "final", account_id: id }); return true; }
     catch (e) { if (/UNKNOWN_ACCOUNT/.test(e.message)) return false; throw e; }
   },
-  // spec comes from the page's TREASURY_ACTIONS allowlist, never from the server
-  async call(method, args, spec, onHash) {
+  // spec comes from the page's TREASURY_ACTIONS allowlist, never from the server. receiverId is chosen per call by the
+  // page: the pinned demo treasury, or a workspace's linked treasury contract (or the token it holds, for add funds).
+  async call(method, args, spec, onHash, receiverId) {
     if (!spec || typeof spec.gas !== "string" || typeof spec.deposit !== "string") return { kind: "error", message: "not an allowed action" };
+    if (typeof receiverId !== "string" || !/^(?=.{2,64}$)[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(receiverId)) return { kind: "error", message: "no valid receiver" };
     const signerId = state.accountId;
     if (!signerId) return { kind: "error", message: "no wallet connected" };
     let outcome = null, thrown = null;
     try {
       const wallet = await connector.wallet();
       outcome = await wallet.signAndSendTransaction({
-        signerId, receiverId: TREASURY,
+        signerId, receiverId,
         actions: [{ type: "FunctionCall", params: { methodName: method, args, gas: spec.gas, deposit: spec.deposit } }],
       });
     } catch (e) { thrown = e; console.warn(`[takara] ${state.walletId || "wallet"} signAndSendTransaction threw:`, e); }
