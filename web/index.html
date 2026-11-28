@@ -4105,6 +4105,9 @@ function wsTime(v) { const t = msOf(v); if (!Number.isFinite(t)) return ""; try 
 const wsTimeEl = (v) => { const t = msOf(v); return Number.isFinite(t) ? h`<time datetime="${new Date(t).toISOString()}">${wsTime(t)}</time>` : ""; };
 const wsDateOf = (v) => { const t = msOf(v); return Number.isFinite(t) ? isoIn(bizTZ(), t) : null; };
 const subEnded = (s) => !!s.endDate && isoOK(s.endDate) && (isoDay(s.endDate) < tDay() || (isoOK(s.nextDueDate) && s.nextDueDate > s.endDate));
+const isOver = (x) => x.overdue === true || (isoOK(x.date) && isoDay(x.date) < tDay());
+const schedOver = () => (WS.schedule || []).filter(isOver).sort((a, b) => a.date.localeCompare(b.date));
+const schedAhead = (days) => { const t = tDay(); return (WS.schedule || []).filter((x) => !isOver(x) && isoOK(x.date) && isoDay(x.date) >= t && isoDay(x.date) <= t + days); };
 const subLive = (s) => s.status === "active" && !subEnded(s);
 const billOverdue = (b) => b.status === "open" && isoOK(b.dueDate) && isoDay(b.dueDate) < tDay();
 const monthlyCost = (subs) => subs.filter(subLive).reduce((a, s) => a + micro(s.amount) * (PER_MONTH[s.cadence] || 0), 0) / 1e6;
@@ -4534,7 +4537,7 @@ const addSubBtn = (label = "Add your first subscription", cls = "btn-primary") =
 const KIND_L = { sub: "Subscription", bill: "Bill", pay: "Pay" };
 const kindHref = (k) => (k === "bill" ? "#/bills" : k === "pay" ? (isEmp() ? "#/me" : "#/team") : "#/subscriptions");
 const MF = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
-const schedRow = (x, od) => { const d = new Date(isoDay(x.date) * DAY); return h`<li><a class="row uprow" href="${kindHref(x.kind)}"><span class="dblk" aria-hidden="true"><span class="m">${MF.format(d)}</span><span class="d">${d.getUTCDate()}</span></span><span class="row-n"><span class="vh">${fmtISO(x.date)}: </span>${x.kind === "pay" && isEmp() ? "Payday" : x.name}</span><span class="row-a">${wsMoney(x.amount, x.currency)}</span><span class="row-m">${KIND_L[x.kind] || "Payment"} · ${od ? h`<span class="t-od">${relISO(x.date)}</span>` : relISO(x.date)}${x.kind === "bill" ? "" : " · planned"}</span></a></li>`; };
+const schedRow = (x, od) => { const d = new Date(isoDay(x.date) * DAY); return h`<li><a class="row uprow" href="${kindHref(x.kind)}"><span class="dblk" aria-hidden="true"><span class="m">${MF.format(d)}</span><span class="d">${d.getUTCDate()}</span></span><span class="row-n"><span class="vh">${fmtISO(x.date)}: </span>${x.kind === "pay" && isEmp() ? "Payday" : x.name}</span><span class="row-a">${wsMoney(x.amount, x.currency)}</span><span class="row-m">${KIND_L[x.kind] || "Payment"} · ${od ? h`<span class="t-od">${relISO(x.date)}</span>` : relISO(x.date)}${x.kind === "bill" || od ? "" : " · planned"}</span></a></li>`; };
 function wsAlertItem(a) {
   const kind = String(a.kind || a.type || a.code || ""), lvl = String(a.level || a.severity || a.tone || "");
   const tone = /overdue|bad|error|danger|critical/i.test(kind + " " + lvl) ? "bad" : /pending|payout|due|ending|remind|warn|soon|upcoming/i.test(kind + " " + lvl) ? "wait" : "good";
@@ -4590,29 +4593,28 @@ function wsGreet() {
   let hr = new Date().getHours(); try { hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: bizTZ(), hour: "numeric", hourCycle: "h23" }).format(new Date())) % 24; } catch { /* local hour */ }
   const tod = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   const first = WS.me && WS.me.name && WS.me.name !== WS.me.accountId ? String(WS.me.name).trim().split(/\s+/)[0] : "";
-  const t = tDay(), sched = (WS.schedule || []).filter((x) => isoOK(x.date)), wk = sched.filter((x) => isoDay(x.date) >= t && isoDay(x.date) <= t + 7);
-  const od = (WS.bills || []).filter(billOverdue).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const t = tDay(), sched = (WS.schedule || []).filter((x) => isoOK(x.date) && !isOver(x)), wk = schedAhead(7);
+  const od = schedOver();
   let line, detail = "", btn = null;
-  if (od.length) { line = `${plural(od.length, "bill")} overdue.`; detail = ` ${od[0].vendor}, ${wsMoneyT(od[0].amount, od[0].currency)}, was due ${fmtISO(od[0].dueDate)}.`; btn = ["#/bills", "Open bills"]; }
+  if (od.length) { const kinds = new Set(od.map((x) => x.kind)); line = `${plural(od.length, kinds.size === 1 && kinds.has("bill") ? "bill" : kinds.size === 1 && kinds.has("sub") ? "subscription" : "payment")} overdue.`; detail = ` ${od[0].name}, ${wsMoneyT(od[0].amount, od[0].currency)}, was due ${fmtISO(od[0].date)}.`; btn = [kindHref(od[0].kind), od[0].kind === "bill" ? "Open bills" : "Open subscriptions"]; }
   else if (wk.length) { line = `${plural(wk.length, "payment")} due in the next 7 days, ${wsMoneyT(sumM(wk))} planned.`; detail = ` Next: ${wk[0].name}, ${relISO(wk[0].date)}.`; btn = [kindHref(wk[0].kind), "See what’s due"]; }
   else if (!(WS.subs || []).length && !(WS.bills || []).length) { line = "Your workspace is ready."; detail = " Start with the subscriptions you pay for; Takara reminds you before each one is due."; }
   else { const nx = sched.find((x) => isoDay(x.date) > t + 7); line = "Nothing is due in the next 7 days."; if (nx) detail = ` Next: ${nx.name}, ${fmtISO(nx.date)}.`; }
   return h`<div class="say greet" data-tour="needs">${avatar()}<div class="greet-t"><p class="greet-h">${tod}${first ? `, ${first}` : ""}. Here’s ${WS.biz.name} today.</p><p class="greet-n"><b>${line}</b><span class="d">${detail}</span></p></div>${btn ? h`<a class="btn btn-secondary btn-sm" href="${btn[0]}">${btn[1]}</a>` : ""}</div>`;
 }
 function wsDue7() {
-  const t = tDay(), od = (WS.bills || []).filter(billOverdue).map((b) => ({ date: b.dueDate, kind: "bill", id: b.id, name: b.vendor, amount: b.amount, currency: b.currency }));
-  const wk = (WS.schedule || []).filter((x) => isoOK(x.date) && isoDay(x.date) >= t && isoDay(x.date) <= t + 7);
-  const list = [...od.sort((a, b) => a.date.localeCompare(b.date)), ...wk];
+  const t = tDay(), od = schedOver(), wk = schedAhead(7);
+  const list = [...od, ...wk];
   if (!list.length) {
     if (!(WS.subs || []).length) return wsEmpty(h`<b>No subscriptions yet.</b> Add what you pay for, with its next due date, and it shows up here a week ahead.`, addSubBtn());
-    const nx = (WS.schedule || []).find((x) => isoOK(x.date) && isoDay(x.date) > t + 7);
+    const nx = (WS.schedule || []).find((x) => !isOver(x) && isoOK(x.date) && isoDay(x.date) > t + 7);
     return wsEmpty(h`Nothing is due in the next 7 days.${nx ? ` Next: ${nx.name} on ${fmtISO(nx.date)}.` : ""}`, h`<a class="btn btn-secondary btn-sm" href="#/subscriptions">See all subscriptions</a>`);
   }
   const sum = sumM(list);
   return h`<p class="up-sum">${od.length ? h`<span class="od">${od.length} overdue.</span> ` : ""}${wsMoneyT(sum)} in ${plural(list.length, "payment")}.</p><ul class="rows">${list.map((x, i) => schedRow(x, i < od.length))}</ul>`;
 }
 function wsPlan60() {
-  const t0 = tDay(), t1 = t0 + 60, items = (WS.schedule || []).filter((x) => isoOK(x.date) && isoDay(x.date) >= t0 && isoDay(x.date) <= t1);
+  const t0 = tDay(), t1 = t0 + 60, items = schedAhead(60), over = schedOver();
   const head = (sub) => h`<div class="proj-h"><h2 class="h2" id="pj-h">Planned payments, next 60 days</h2><p>${sub}</p></div>`;
   if (!items.length) {
     const any = (WS.subs || []).some(subLive) || (WS.bills || []).some((b) => b.status === "open") || (WS.members || []).some((m) => m.pay);
@@ -4630,7 +4632,7 @@ function wsPlan60() {
   const nm = (s) => (s.names.length > 1 ? `${s.names[0]} and ${s.names.length - 1} more` : s.names[0]);
   const tip = (s) => `${fmtDate(s.day)} · ${nm(s)} ${wsNum(s.amt)} · ${wsNum(s.tot)} planned so far`;
   const axis = (v) => (ymax >= 10 ? num(Math.round(v)) : wsNum(v));
-  return h`<div class="proj" style="border-top:0">${head(`${wsMoneyT(total)} planned across ${plural(items.length, "payment")}. Planned amounts are reminders, not payments.`)}
+  return h`<div class="proj" style="border-top:0">${head(`${wsMoneyT(total)} planned across ${plural(items.length, "payment")}${over.length ? `, plus ${wsMoneyT(sumM(over))} overdue` : ""}. Planned amounts are reminders, not payments.`)}
     <div class="proj-wrap" data-proj><svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="wpj-t wpj-d"><title id="wpj-t">Planned payments, running total over 60 days</title><desc id="wpj-d">Step line rising from 0 to ${wsNum(total)} USDC. ${steps.map((s) => `${fmtDate(s.day)}: ${nm(s)} ${wsNum(s.amt)}.`).join(" ")} The table below has the same numbers.</desc>
       ${yt.map((v) => h`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gd${v === 0 ? " zero" : ""}"/><text class="ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${axis(v)}</text>`)}
       ${xt.map((dd, i) => h`<text class="ax${i === 0 || i === xt.length - 1 ? "" : " ax-mid"}" x="${x(dd)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === xt.length - 1 ? "end" : "middle"}">${fmtDate(dd)}</text>`)}
@@ -4696,6 +4698,16 @@ function subRow(s) {
     <div class="x">${rowMenu(s.vendor, `sm-${s.id}`, [live && ["ws-sub-paid", s.id, "Mark this cycle paid", isoOK(s.nextDueDate) ? `Moves the next due date past ${fmtISO(s.nextDueDate)}` : ""], ["ws-sub-edit", s.id, "Edit", ""], live && ["ws-sub-cancel", s.id, "Cancel subscription", "Keeps it in the list as cancelled"], ["ws-sub-del", s.id, "Delete", "Removes it for good"]])}</div>
   </li>`;
 }
+// The first due date on or after today, keeping the start date's day of the month (Jan 31 -> Feb 28 -> Mar 31).
+const SUB_STEP = { weekly: [7, 0], monthly: [0, 1], quarterly: [0, 3], yearly: [0, 12] };
+function nthDue(start, cadence, k) {
+  const [days, months] = SUB_STEP[cadence] || [0, 1];
+  if (days) return dayISO(isoDay(start) + days * k);
+  const [y, m, d] = start.split("-").map(Number), mm = m - 1 + months * k, yy = y + Math.floor(mm / 12), mo = ((mm % 12) + 12) % 12;
+  const dim = new Date(Date.UTC(yy, mo + 1, 0)).getUTCDate();
+  return `${yy}-${String(mo + 1).padStart(2, "0")}-${String(Math.min(d, dim)).padStart(2, "0")}`;
+}
+function firstDue(start, cadence) { if (!isoOK(start)) return ""; const t = todayISO(); for (let k = 0; k < 5000; k++) { const d = nthDue(start, cadence, k); if (d >= t) return d; } return start; }
 const cats = () => [...new Set((WS.subs || []).map((s) => s.category).filter(Boolean))].sort();
 function wsSubDialog(s) {
   const e = s || {}, today = todayISO();
@@ -4704,7 +4716,7 @@ function wsSubDialog(s) {
       ${wfld("sf-vendor", "Vendor", winp("sf-vendor", "vendor", e.vendor, 'maxlength="80" autocomplete="off" required placeholder="For example: Figma"'))}
       <div class="row2">${wfld("sf-amount", "Amount (USDC)", winp("sf-amount", "amount", e.amount, 'inputmode="decimal" autocomplete="off" required placeholder="0.00"'))}${wfld("sf-cadence", "Repeats", wsel("sf-cadence", "cadence", SUB_CAD.map((c) => [c, CAD_L[c]]), e.cadence || "monthly"))}</div>
       <div class="row2">${wfld("sf-start", "Start date", winp("sf-start", "startDate", e.startDate || today, 'type="date" required', true), "The first due date. Later ones keep its day of the month.")}${wfld("sf-end", "End date (optional)", winp("sf-end", "endDate", e.endDate || "", 'type="date"', true), "Leave empty if it doesn’t end.")}</div>
-      ${s && isoOK(s.nextDueDate) && subLive(s) ? h`<p class="sm muted">Next due ${fmtISO(s.nextDueDate, true)} (${relISO(s.nextDueDate)}).</p>` : ""}
+      ${wfld("sf-next", "Next due date", winp("sf-next", "nextDueDate", s ? s.nextDueDate || "" : firstDue(e.startDate || today, "monthly"), `type="date" required data-auto="${s ? "" : "1"}"`, true), s ? "Moves forward each time you mark a cycle paid." : "Worked out from the start date. Change it if your next bill comes on another day.")}
       <div class="row2">${wfld("sf-remind", "Remind me, days before", winp("sf-remind", "remindDays", e.remindDays != null ? e.remindDays : 7, 'type="number" inputmode="numeric" min="0" max="90" step="1"'))}${wfld("sf-cat", "Category (optional)", winp("sf-cat", "category", e.category, 'maxlength="40" autocomplete="off" list="ws-cats" placeholder="For example: Design"'))}<datalist id="ws-cats">${cats().map((c) => h`<option value="${c}">`)}</datalist></div>
       ${wfld("sf-notes", "Notes (optional)", h`<textarea class="txt" id="sf-notes" name="notes" maxlength="500" rows="2" aria-describedby="sf-notes-e">${e.notes || ""}</textarea>`)}
       <p class="dalert" id="wd-err" role="alert" hidden></p>
@@ -4771,14 +4783,15 @@ WSV.team = {
 const memberLabel = (m) => `${m.name || m.accountId}${m.accountId === WS.acct ? " (you)" : ""}`;
 function wsMembers() {
   const ms = [...(WS.members || [])].sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || String(a.name).localeCompare(String(b.name)));
-  return h`<section class="panel" aria-labelledby="mb-h"><div class="panel-h"><h2 id="mb-h">People <span class="muted mono">${ms.length}</span></h2>${canAdmin() ? moreMenu("tmore", [["ws-import", "members", "Import people from CSV", "Check rows before anything is added"], ["ws-export", "members", "Export CSV", "Everyone in this business"]]) : ""}</div>
+  return h`<section class="panel" aria-labelledby="mb-h"><div class="panel-h"><h2 id="mb-h">People <span class="muted mono">${ms.length}</span></h2>${canAdmin() ? moreMenu("tmore", [["ws-import", "members", "Invite people from a CSV", "Check rows before any invite is made"], ["ws-export", "members", "Export CSV", "Everyone in this business"]]) : ""}</div>
     ${ms.length ? h`<ul class="wsl" aria-label="People" style="margin-top:12px"><li class="wsr mbr head" aria-hidden="true"><span>Name</span><span>Role and pay</span><span>Payout address</span><span></span></li>${ms.map(memberRow)}</ul>` : wsEmpty("No one here yet.")}
     ${ms.length <= 1 && canAdmin() ? h`<div class="wscta"><p class="sm muted">Invite people with a link. Each person signs in with their own wallet and sets their own payout address.</p><div class="formfoot"><button class="btn btn-secondary btn-sm" type="button" data-act="ws-invite">Invite your first teammate</button></div></div>` : ""}</section>`;
 }
 function memberRow(m) {
   const self = m.accountId === WS.acct, pend = m.payoutPending, canAppr = canMoney() && !self;
   const ownerLocked = m.role === "owner" && !isOwnerWS();
-  const menu = canAdmin() ? rowMenu(memberLabel(m), `mm-${m.accountId}`, [!ownerLocked && ["ws-mbr-role", m.accountId, "Change role", ""], !ownerLocked && ["ws-mbr-pay", m.accountId, m.pay ? "Edit pay" : "Set pay schedule", ""], !self && !ownerLocked && ["ws-mbr-del", m.accountId, "Remove from business", "Ends their access right away"]]) : "";
+  const po = self ? ["ws-mbr-po", m.accountId, "Change my payout address", "Someone else approves it"] : canMoney() ? ["ws-mbr-po", m.accountId, m.payout ? "Change payout address" : "Set payout address", "Applies right away"] : null;
+  const menu = canAdmin() || po ? rowMenu(memberLabel(m), `mm-${m.accountId}`, [canAdmin() && !ownerLocked && ["ws-mbr-role", m.accountId, "Change role", ""], canAdmin() && !ownerLocked && ["ws-mbr-pay", m.accountId, m.pay ? "Edit pay" : "Set pay schedule", ""], po, canAdmin() && !self && !ownerLocked && ["ws-mbr-del", m.accountId, "Remove from business", "Ends their access right away"]]) : "";
   return h`<li class="wsr mbr${pend ? " is-od" : ""}" style="${pend ? "background:var(--wait-wash, var(--sunken))" : ""}">
     <div class="n">${memberLabel(m)}<p class="s mono" translate="no">${m.accountId}</p>${m.email ? h`<p class="s">${m.email}</p>` : ""}</div>
     <div class="c3"><span>${ROLE_L[m.role] || m.role}</span><p class="s">${payText(m.pay)}</p></div>
@@ -4787,7 +4800,7 @@ function memberRow(m) {
     ${pend && canAppr ? h`<div class="acts3"><button class="btn btn-primary btn-sm" type="button" data-act="ws-po-ok" data-id="${m.accountId}" data-fk="pa-${m.accountId}">Approve new address<span class="vh"> for ${memberLabel(m)}</span></button><button class="btn btn-secondary btn-sm" type="button" data-act="ws-po-no" data-id="${m.accountId}" data-fk="pr-${m.accountId}">Reject<span class="vh"> new address for ${memberLabel(m)}</span></button></div>` : pend && self ? h`<div class="acts3"><span class="sm muted">Someone else must approve your own change.</span></div>` : ""}
   </li>`;
 }
-const inviteURL = (code) => { const u = new URL(location.href); u.hash = ""; u.search = ""; u.searchParams.set("invite", code); return u.toString(); };
+const inviteURL = (code) => { const u = new URL(location.href); u.hash = ""; u.search = ""; u.searchParams.set("invite", code); if (!NETINFO || NETINFO.default !== NET.id) u.searchParams.set("network", NET.id); return u.toString(); }; // invites are per network
 function wsInvites() {
   const list = WS.invites || [];
   return h`<section class="panel gap" aria-labelledby="iv-h"><div class="panel-h"><h2 id="iv-h">Open invites <span class="muted mono">${list.length}</span></h2><p class="sub">Each link works once and expires after 7 days.</p></div>
@@ -4816,6 +4829,12 @@ function wsRoleDialog(m) {
     <form class="wsform" data-wsform="role" data-id="${m.accountId}" novalidate>${wfld("rf-role", "Role", wsel("rf-role", "role", roleOpts(), m.role, true), ROLE_D[m.role] || "")}
       <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot" style="margin-top:4px"><button class="btn btn-secondary" type="button" data-act="ws-dlg-close">Cancel</button><button class="btn btn-primary" type="submit">Save role</button></div></form>`, { narrow: true });
 }
+function wsPayoutDialog(m) {
+  const self = m.accountId === WS.acct;
+  wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">${self ? "Change my payout address" : `${memberLabel(m)}’s payout address`}</h2><p class="lead">${self ? "Another owner, admin or signer approves the change before it’s used." : "A NEAR account that receives their USDC. Your change applies right away and shows in Activity."}</p>
+    <form class="wsform" data-wsform="mpayout" data-id="${m.accountId}" novalidate>${wfld("mp-addr", "Payout address", winp("mp-addr", "address", m.payout ? m.payout.address : "", 'autocomplete="off" spellcheck="false"'))}
+      <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot" style="margin-top:4px"><button class="btn btn-secondary" type="button" data-act="ws-dlg-close">Cancel</button><button class="btn btn-primary" type="submit">${self ? "Request change" : "Save address"}</button></div></form>`, { narrow: true });
+}
 function wsPayDialog(m) {
   wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">${m.pay ? "Edit" : "Set"} ${memberLabel(m)}’s pay</h2><p class="lead">The pay schedule plans each payday on Home and in alerts. Takara doesn’t send the money.</p>
     <form class="wsform" data-wsform="pay" data-id="${m.accountId}" novalidate>${payFields(m.pay || {}, "pf")}
@@ -4842,7 +4861,7 @@ function wsImportCheck(text) {
   const rows = csvParse(text); if (!rows.length) return { error: "That file has no rows." };
   const head = rows[0].map((x) => String(x).trim().toLowerCase().replace(/\s+/g, "_"));
   const col = {}; for (const [k, names] of Object.entries(IMP_COLS)) { const i = head.findIndex((x) => names.includes(x) || names.includes(x.replace(/_/g, ""))); if (i >= 0) col[k] = i; }
-  if (col.name == null || col.accountId == null) return { error: "The first row needs “name” and “account” columns. Optional: email, role, pay_amount, pay_cadence, next_pay_date." };
+  if (col.name == null) return { error: "The first row needs a “name” column. Optional: email, role, pay_amount, pay_cadence, next_pay_date." };
   const seen = new Set(), out = [];
   rows.slice(1).forEach((r, n) => {
     const get = (k) => (col[k] == null ? "" : String(r[col[k]] ?? "").trim());
@@ -4851,19 +4870,18 @@ function wsImportCheck(text) {
     let why = vName(d.name);
     if (!why && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) why = "Email doesn’t look right";
     if (!why && !ROLES.includes(role)) why = `Unknown role “${role}”`;
-    if (!why && role === "owner") why = "Owners can’t be added by import";
+    if (!why && role === "owner" && !isOwnerWS()) why = "Only an owner can invite an owner";
     if (!why && amt && vAmount(amt)) why = "Pay amount isn’t a number above 0";
     if (!why && cad && !PAY_CAD.includes(cad)) why = "Pay cadence must be weekly, biweekly or monthly";
     if (!why && next && !isoOK(next)) why = "Next pay date must be YYYY-MM-DD";
-    if (!why && !acc) why = "Needs a NEAR account (account column): people are added with their own wallet account";
-    if (!why && vAcct(acc)) why = vAcct(acc);
+
     const key = (email || acc || d.name).toLowerCase();
     if (!why && seen.has(key)) why = "Duplicate of an earlier row";
     if (!why && (WS.members || []).some((m) => (acc && m.accountId === acc) || (email && m.email && m.email.toLowerCase() === email.toLowerCase()))) why = "Already in this business";
+    if (!why && (WS.invites || []).some((i) => String(i.name).toLowerCase() === d.name.toLowerCase() && String(i.email || "").toLowerCase() === email.toLowerCase())) why = "Already invited";
     seen.add(key);
     if (email) d.email = email; d.role = role;
     if (amt) { d.payAmount = amt; d.payCadence = cad || "monthly"; if (next) d.payNextDate = next; }
-    if (acc) d.accountId = acc;
     out.push({ row: n + 2, d, why });
   });
   return { rows: out };
@@ -4871,21 +4889,22 @@ function wsImportCheck(text) {
 function wsImportDialog() {
   const I = WS.imp || { stage: "pick" };
   let body;
-  if (I.stage === "pick") body = h`<p class="lead">A CSV with a header row. Required: name and account (their NEAR account). Optional: email, role (admin, signer or employee), pay_amount, pay_cadence (weekly, biweekly or monthly), next_pay_date (YYYY-MM-DD). To add someone without their account, send an invite instead.</p>
+  if (I.stage === "pick") body = h`<p class="lead">Each row becomes an invite link that you send to that person; they join by signing in with their own wallet. Use a CSV with a header row. Required: name. Optional: email, role (admin, signer or employee), pay_amount, pay_cadence (weekly, biweekly or monthly), next_pay_date (YYYY-MM-DD).</p>
     <form class="wsform" data-wsform="impcheck" novalidate>${wfld("im-file", "CSV file", h`<input class="ocinp" type="file" id="im-file" name="file" accept=".csv,text/csv" aria-describedby="im-file-e" style="padding-top:8px">`)}
       ${wfld("im-text", "Or paste the rows", h`<textarea class="txt" id="im-text" name="text" rows="4" spellcheck="false" aria-describedby="im-text-e" placeholder="name,email,role,pay_amount,pay_cadence,next_pay_date"></textarea>`)}
       <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot" style="margin-top:4px"><button class="btn btn-secondary" type="button" data-act="ws-dlg-close">Cancel</button><button class="btn btn-primary" type="submit">Check rows</button></div></form>`;
   else if (I.stage === "checked") {
     const ok = I.rows.filter((r) => !r.why), bad = I.rows.filter((r) => r.why);
-    body = h`<p class="lead">${plural(ok.length, "person", "people")} ready to add${bad.length ? `, ${bad.length} skipped` : ""}. Nothing is added until you import.</p>
-      <div class="impbox"><table class="imp-t"><caption class="vh">Rows in the file</caption><thead><tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Pay</th><th scope="col">Result</th></tr></thead><tbody>${I.rows.map((r) => h`<tr><td class="mono">${r.row}</td><td>${r.d.name || "—"}</td><td>${ROLE_L[r.d.role] || r.d.role}</td><td>${r.d.payAmount ? payText({ amount: r.d.payAmount, cadence: r.d.payCadence, nextDate: r.d.payNextDate }) : "—"}</td><td class="${r.why ? "bad" : ""}">${r.why ? `Skipped: ${r.why}` : "Will add"}</td></tr>`)}</tbody></table></div>
-      <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot"><button class="btn btn-secondary" type="button" data-act="ws-imp-back">Choose another file</button><button class="btn btn-primary" type="button" data-act="ws-imp-go"${ok.length ? "" : raw(" disabled")}>Import ${plural(ok.length, "person", "people")}</button></div>`;
+    body = h`<p class="lead">${plural(ok.length, "person", "people")} ready to invite${bad.length ? `, ${bad.length} skipped` : ""}. No invite is created until you confirm.</p>
+      <div class="impbox"><table class="imp-t"><caption class="vh">Rows in the file</caption><thead><tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Pay</th><th scope="col">Result</th></tr></thead><tbody>${I.rows.map((r) => h`<tr><td class="mono">${r.row}</td><td>${r.d.name || "—"}</td><td>${ROLE_L[r.d.role] || r.d.role}</td><td>${r.d.payAmount ? payText({ amount: r.d.payAmount, cadence: r.d.payCadence, nextDate: r.d.payNextDate }) : "—"}</td><td class="${r.why ? "bad" : ""}">${r.why ? `Skipped: ${r.why}` : "Will invite"}</td></tr>`)}</tbody></table></div>
+      <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot"><button class="btn btn-secondary" type="button" data-act="ws-imp-back">Choose another file</button><button class="btn btn-primary" type="button" data-act="ws-imp-go"${ok.length ? "" : raw(" disabled")}>Invite ${plural(ok.length, "person", "people")}</button></div>`;
   } else {
-    const r = I.result || {}, n = Array.isArray(r.added) ? r.added.length : Number(r.added) || 0, sk = Array.isArray(r.skipped) ? r.skipped : [];
-    body = h`<p class="lead">Added ${plural(n, "person", "people")}.${sk.length ? ` ${sk.length} skipped by the server:` : ""}</p>${sk.length ? h`<div class="impbox"><table class="imp-t"><thead><tr><th scope="col">Row</th><th scope="col">Reason</th></tr></thead><tbody>${sk.map((x) => { const src = typeof x.row === "number" && I.sent ? I.sent[x.row] : null; return h`<tr><td class="mono">${src ? `${src.row} · ${src.d.name}` : String(x.row)}</td><td class="bad">${cap(String(x.reason || "Skipped"))}</td></tr>`; })}</tbody></table></div>` : ""}
+    const r = I.result || {}, inv = Array.isArray(r.added) ? r.added : [], n = inv.length || Number(r.added) || 0, sk = Array.isArray(r.skipped) ? r.skipped : [];
+    body = h`<p class="lead">Invited ${plural(n, "person", "people")}. Send each person their link; it works once, for 7 days.${sk.length ? ` ${sk.length} skipped:` : ""}</p>
+      ${inv.length ? h`<ul class="lrows" style="margin-top:12px">${inv.filter((x) => x && x.code).map((x) => h`<li><span>${x.name} <span class="sm muted">· ${ROLE_L[x.role] || x.role}</span></span><button class="btn btn-secondary btn-sm" type="button" data-act="copy" data-v="${inviteURL(x.code)}">${IC.copy()}Copy link<span class="vh"> for ${x.name}</span></button></li>`)}</ul>` : ""}${sk.length ? h`<div class="impbox"><table class="imp-t"><thead><tr><th scope="col">Row</th><th scope="col">Reason</th></tr></thead><tbody>${sk.map((x) => { const src = typeof x.row === "number" && I.sent ? I.sent[x.row] : null; return h`<tr><td>${src ? `${src.row} · ${src.d.name}` : String(x.row)}</td><td class="bad">${cap(String(x.reason || "Skipped"))}</td></tr>`; })}</tbody></table></div>` : ""}
       <div class="dfoot"><button class="btn btn-primary" type="button" data-act="ws-dlg-close">Done</button></div>`;
   }
-  wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">Import people from CSV</h2>${body}`);
+  wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">Invite people from a CSV</h2>${body}`);
 }
 
 /* ---------- Employee: my pay ---------- */
@@ -5085,9 +5104,10 @@ async function wsSubmit(f) {
     return;
   }
   if (kind === "sub") {
-    if (!wsVal(f, [["vendor", vName], ["amount", vAmount], ["startDate", vDate], ["endDate", (v) => (!v ? null : !isoOK(v) ? "Pick a date, or leave it empty." : v < fv(f, "startDate") ? "The end date can’t be before the start date." : null)], ["remindDays", (v) => (!/^\d+$/.test(v) || Number(v) > 90 ? "Enter 0 to 90 days." : null)], ["category", (v) => (v.length > 40 ? "Keep it to 40 characters." : null)]])) return;
+    if (!wsVal(f, [["vendor", vName], ["amount", vAmount], ["startDate", vDate], ["nextDueDate", (v) => (!isoOK(v) ? "Pick a date." : v < fv(f, "startDate") ? "The next due date can’t be before the start date." : null)], ["endDate", (v) => (!v ? null : !isoOK(v) ? "Pick a date, or leave it empty." : v < fv(f, "startDate") ? "The end date can’t be before the start date." : null)], ["remindDays", (v) => (!/^\d+$/.test(v) || Number(v) > 90 ? "Enter 0 to 90 days." : null)], ["category", (v) => (v.length > 40 ? "Keep it to 40 characters." : null)]])) return;
     const body = { vendor: fv(f, "vendor"), amount: fv(f, "amount").replace(/,/g, ""), cadence: fv(f, "cadence"), startDate: fv(f, "startDate"), remindDays: Number(fv(f, "remindDays")) };
     for (const k of ["endDate", "category", "notes"]) { const v = fv(f, k); if (v) body[k] = v; else if (id) body[k] = null; }
+    const nd = fv(f, "nextDueDate"), old = id ? findSub(id) : null; if (!old || nd !== old.nextDueDate) body.nextDueDate = nd;
     return wsSave(f, () => wsApi(id ? BZ(`/subs/${encodeURIComponent(id)}`) : BZ("/subs"), { method: id ? "PATCH" : "POST", body }), id ? "Subscription saved." : (r) => { const s = one(r, "subscription"); return s && isoOK(s.nextDueDate) ? `${body.vendor} added. Next due ${fmtISO(s.nextDueDate, true)}.` : `${body.vendor} added.`; }, (r) => { wsUpsert("subs", one(r, "subscription")); afterSubs(); });
   }
   if (kind === "bill") {
@@ -5113,7 +5133,7 @@ async function wsSubmit(f) {
   if (kind === "role") {
     const m = (WS.members || []).find((x) => x.accountId === id), role = fv(f, "role");
     if (m && role === m.role) { wsDlg.close(); return; }
-    return wsSave(f, () => wsApi(BZ(`/members/${encodeURIComponent(id)}`), { method: "PATCH", body: { role } }), `${m ? memberLabel(m) : "Their"} role is now ${ROLE_L[role]}.`, (r) => { wsUpsert("members", one(r, "member"), "accountId"); if (id === WS.acct) wsReloadBiz().then(() => { navBuilt = null; wsRoute({ force: true }); }); afterTeam(); });
+    return wsSave(f, () => wsApi(BZ(`/members/${encodeURIComponent(id)}`), { method: "PATCH", body: { role } }), `${m ? `${memberLabel(m)}’s` : "Their"} role is now ${ROLE_L[role]}.`, (r) => { wsUpsert("members", one(r, "member"), "accountId"); if (id === WS.acct) wsReloadBiz().then(() => { navBuilt = null; wsRoute({ force: true }); }); afterTeam(); });
   }
   if (kind === "pay") {
     if (!wsVal(f, [["payAmount", vAmount], ["payNextDate", vDate]])) return;
@@ -5125,6 +5145,11 @@ async function wsSubmit(f) {
     if (!wsVal(f, [["address", (v) => (!v ? "Enter a NEAR account." : vAcct(v))]])) return;
     const address = fv(f, "address").toLowerCase();
     return wsSave(f, () => wsApi(BZ(`/members/${encodeURIComponent(WS.acct)}/payout`), { method: "POST", body: { address } }), (r) => { const m = one(r, "member"); return m && m.payoutPending ? "Sent for approval. Your pay keeps going to the current address until it’s approved." : "Payout address saved."; }, (r) => { const m = one(r, "member"); if (m && m.accountId) { WS.me = Object.assign({}, WS.me, m); wsUpsert("members", m, "accountId"); } else wsRefresh(["members"]); wsRefresh(["alerts"]); });
+  }
+  if (kind === "mpayout") {
+    if (!wsVal(f, [["address", (v) => (!v ? "Enter a NEAR account." : vAcct(v))]])) return;
+    const address = fv(f, "address").toLowerCase(), m = findMbr(id);
+    return wsSave(f, () => wsApi(BZ(`/members/${encodeURIComponent(id)}/payout`), { method: "POST", body: { address } }), (r) => { const n = one(r, "member"); return n && n.payoutPending ? "Sent for approval. Someone else approves it." : `Payout address saved for ${m ? memberLabel(m) : "them"}.`; }, (r) => { const n = one(r, "member"); if (n && n.accountId) { wsUpsert("members", n, "accountId"); if (n.accountId === WS.acct) WS.me = Object.assign({}, WS.me, n); } else wsRefresh(["members"]); wsRefresh(["alerts", "activity"]); });
   }
   if (kind === "biz") {
     if (!wsVal(f, [["name", vName]])) return;
@@ -5189,6 +5214,7 @@ document.addEventListener("click", async (e) => {
   else if (act === "ws-inv-del") { const iv = (WS.invites || []).find((x) => x.code === id); if (iv && await wsConfirm({ title: `Revoke the invite for ${iv.name}?`, text: "The link stops working right away. You can create a new one any time.", ok: "Revoke invite", danger: true })) wsAct(null, () => wsApi(BZ(`/invites/${encodeURIComponent(id)}`), { method: "DELETE" }), "Invite revoked.", () => { wsDrop("invites", id, "code"); wsRefresh(["alerts", "activity"]); }); }
   else if (act === "ws-mbr-role") { const m = findMbr(id); if (m) wsRoleDialog(m); }
   else if (act === "ws-mbr-pay") { const m = findMbr(id); if (m) wsPayDialog(m); }
+  else if (act === "ws-mbr-po") { const m = findMbr(id); if (m) wsPayoutDialog(m); }
   else if (act === "ws-pay-clear") { const m = findMbr(id); wsDlg.close(); if (m) wsAct(null, () => wsApi(BZ(`/members/${encodeURIComponent(id)}`), { method: "PATCH", body: { pay: null } }), `Pay schedule removed for ${memberLabel(m)}.`, (r) => { wsUpsert("members", one(r, "member"), "accountId"); afterTeam(); }); }
   else if (act === "ws-mbr-del") { const m = findMbr(id); if (m && await wsConfirm({ title: `Remove ${memberLabel(m)}?`, text: `They lose access to ${WS.biz.name} right away. Their past activity stays in the log.`, ok: "Remove", danger: true })) wsAct(null, () => wsApi(BZ(`/members/${encodeURIComponent(id)}`), { method: "DELETE" }), `${memberLabel(m)} removed.`, () => { wsDrop("members", id, "accountId"); afterTeam(); }); }
   else if (act === "ws-po-ok" || act === "ws-po-no") { const m = findMbr(id); if (m) wsAct(t, () => wsApi(BZ(`/members/${encodeURIComponent(id)}/payout/${act === "ws-po-ok" ? "approve" : "reject"}`), { method: "POST", body: {} }), act === "ws-po-ok" ? `New payout address approved for ${memberLabel(m)}.` : `Payout change rejected for ${memberLabel(m)}. Their current address stays.`, (r) => { const n = one(r, "member"); if (n && n.accountId) wsUpsert("members", n, "accountId"); else wsRefresh(["members"]); wsRefresh(["alerts", "activity"]); }); }
@@ -5218,6 +5244,8 @@ document.addEventListener("change", (e) => {
     else if (t.value !== WS.bizId) wsOpenBiz(t.value);
   }
   if (t.id === "if-role" || t.id === "rf-role") { const hnt = $(`#${t.id}-h`); if (hnt) hnt.textContent = ROLE_D[t.value] || ""; }
+  if ((t.id === "sf-start" || t.id === "sf-cadence") && $("#sf-next") && $("#sf-next").dataset.auto === "1") $("#sf-next").value = firstDue(fv(t.form, "startDate"), fv(t.form, "cadence"));
+  if (t.id === "sf-next") t.dataset.auto = "";
   if (t.id === "cb-tz") { const hnt = $("#cb-tz-h"); if (hnt) hnt.textContent = `It’s ${fmtISO(isoIn(t.value), true)} there today.`; }
 });
 document.addEventListener("input", (e) => {
@@ -5229,6 +5257,10 @@ document.addEventListener("input", (e) => {
 
 /* ---------- boot ---------- */
 async function wsBoot() {
+  // Old demo links (/app#/approvals, #/policy, #/bills/12 ...) keep working: they open the demo company.
+  if (/^#\/(overview|approvals|money|alerts|people|vendors|policy|reports|ledger|start|claims|receipts|bills\/[^/?]+)(?:[/?]|$)/.test(location.hash)) {
+    const u = new URL(location.href); u.searchParams.set("demo", "1"); location.replace(u.toString()); return;
+  }
   document.body.classList.add("ws", "ws-gate");
   paintStrip(); paintFootLinks();
   wsGate("loading", { focus: false });
