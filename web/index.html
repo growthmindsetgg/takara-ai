@@ -1080,7 +1080,7 @@ select.ocinp { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .wsr .d .r.od, .t-od { color: var(--bad); font-weight: 500; }
 .wsr.is-od { background: var(--bad-wash); }
 .wsr .x { justify-self: end; }
-.wsr .x .menu-l { width: 240px; }
+.wsr .x .menu-l { width: min(240px, calc(100vw - 48px)); right: 0; left: auto; }
 .wsr.off .n, .wsr.off .a { color: var(--muted); }
 .wsr .acts3 { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .mbr { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) 44px; }
@@ -1102,7 +1102,7 @@ select.ocinp { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .invlink span { flex: 1; min-width: 0; }
 .imp-t { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: var(--t-13); }
 .imp-t th { text-align: left; font-size: var(--t-12); font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.imp-t td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.imp-t td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: break-word; }
 .imp-t .bad { color: var(--bad); }
 .impbox { max-height: 40vh; overflow: auto; margin-top: 8px; }
 .danger { border-color: var(--bad-line, var(--line)); }
@@ -2752,6 +2752,7 @@ const REASON_LABEL = Object.fromEntries(Object.entries(REASONS).map(([k, v]) => 
 function fmtAnswer(text) {
   let s = esc(text);
   s = s.replace(/`([^`]+)`/g, (mm, code) => (REASON_LABEL[code] ? `<abbr title="${code}">${esc(REASON_LABEL[code])}</abbr>` : `<code translate="no">${code}</code>`));
+  if (MODE === "ws") s = s.replace(/\b(\d{4}-\d{2}-\d{2})\b(?!T)/g, (d) => (isoOK(d) ? fmtISO(d, true) : d));
   s = s.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? part(timeEl(t, fmtDateTime(t))) : iso; });
   const m = model();
   s = s.replace(/new:[0-9a-f]{6,}/g, (id) => { const b = m && m.bills.find((x) => x.vid === id); return b ? esc(b.name) : "a new vendor"; });
@@ -2771,7 +2772,7 @@ function chatLogHTML() {
   if (!CHAT.msgs.length) parts.push(h`<div class="sugg"><ul>${suggestFor().map((q) => h`<li><button type="button" data-act="chip" data-q="${q}">${q}${IC.chev(12)}</button></li>`)}</ul></div>`);
   return join(parts, "");
 }
-const chatForm = (id) => h`<form class="chatform" data-chat="${id}"><label class="vh" for="q-${id}">Question for ${AGENT.name}</label><input id="q-${id}" name="q" placeholder="Ask about a bill, a block or a figure" autocomplete="off" enterkeyhint="send" spellcheck="false"><button class="btn btn-primary" type="submit">Ask</button></form>`;
+const chatForm = (id) => h`<form class="chatform" data-chat="${id}"><label class="vh" for="q-${id}">Question for ${AGENT.name}</label><input id="q-${id}" name="q" placeholder="${MODE === "ws" ? "Ask about what’s due, a subscription or the team" : "Ask about a bill, a block or a figure"}" autocomplete="off" enterkeyhint="send" spellcheck="false"><button class="btn btn-primary" type="submit">Ask</button></form>`;
 function paintChat() {
   for (const log of $$("[data-chatlog]")) { log.innerHTML = part(chatLogHTML()); log.scrollTop = log.scrollHeight; }
 }
@@ -4001,7 +4002,7 @@ function tourOnDrawer(kind) {
 }
 function tourOnDock() {
   VIEW_N++;
-  hint("ask", "#q-dock", `Ask in plain words, like “what’s due this week?”. ${AGENT.name} reads the ledger; it can’t pay or approve.`, { title: `Ask ${AGENT.name}`, place: "top" });
+  hint("ask", "#q-dock", MODE === "ws" ? `Ask in plain words, like “what’s due this week?”. ${AGENT.name} reads your workspace; it can’t change anything.` : `Ask in plain words, like “what’s due this week?”. ${AGENT.name} reads the ledger; it can’t pay or approve.`, { title: `Ask ${AGENT.name}`, place: "top" });
 }
 
 /* ---------- controls ---------- */
@@ -4098,6 +4099,7 @@ function relISO(s) {
   if (d === 0) return "today"; if (d === 1) return "tomorrow"; if (d > 1) return `in ${d} days`;
   return d === -1 ? "1 day overdue" : `${-d} days overdue`;
 }
+const isoText = (t) => String(t).replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => (isoOK(d) ? fmtISO(d, true) : d)); // server sentences carry raw dates
 const msOf = (v) => (typeof v === "number" ? v : Date.parse(v));
 function wsTime(v) { const t = msOf(v); if (!Number.isFinite(t)) return ""; try { return new Intl.DateTimeFormat("en-US", { timeZone: bizTZ(), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(t)); } catch { return fmtDateTime(t); } }
 const wsTimeEl = (v) => { const t = msOf(v); return Number.isFinite(t) ? h`<time datetime="${new Date(t).toISOString()}">${wsTime(t)}</time>` : ""; };
@@ -4397,7 +4399,7 @@ function wsGateBody(kind, opts) {
       <form data-wsform="create1" novalidate>${wfld("cb-name", "Business name", winp("cb-name", "name", d.name || "", 'maxlength="80" autocomplete="organization" required'))}${wfld("cb-me", "Your name (optional)", winp("cb-me", "me", d.me || "", 'maxlength="80" autocomplete="name"', true), "How your team sees you. Without it, they see your account.")}<div class="formfoot" style="margin-top:4px"><button class="btn btn-primary" type="submit">Continue</button>${back}</div></form></div></section>`;
     const tz = d.timezone || guessTZ(), country = d.country != null ? d.country : guessCountry();
     return h`<section class="panel" aria-labelledby="h1"><div class="panel-b">${stepper}<h1 id="h1" tabindex="-1">Where is ${d.name}?</h1><p class="lead">Due dates and reminders follow this time zone.</p>
-      <form data-wsform="create2" novalidate>${wfld("cb-country", "Country (optional)", wsel("cb-country", "country", countryOpts(), country))}${wfld("cb-tz", "Time zone", wsel("cb-tz", "timezone", tzOpts(tz), tz, true), `Today there is ${fmtISO(isoIn(tz), true)}.`)}
+      <form data-wsform="create2" novalidate>${wfld("cb-country", "Country (optional)", wsel("cb-country", "country", countryOpts(), country))}${wfld("cb-tz", "Time zone", wsel("cb-tz", "timezone", tzOpts(tz), tz, true), `It’s ${fmtISO(isoIn(tz), true)} there today.`)}
       <p class="dalert" id="wd-err" role="alert" hidden></p><div class="formfoot" style="margin-top:4px"><button class="btn btn-primary" type="submit">Create business</button><button class="btn btn-ghost" type="button" data-act="ws-create-back">Back</button></div></form></div></section>`;
   }
   if (kind === "join") {
@@ -4503,6 +4505,7 @@ function wsRoute(e) {
   if (location.hash !== want) history.replaceState(null, "", location.pathname + location.search + want);
   if (moreSheet.open) moreSheet.close();
   if (cur && cur.key === r.key && !(e && e.force)) return;
+  if (wsDlg.open) wsDlg.close();
   const same = cur && cur.view === r.view;
   wsRender(r);
   if (same) { const f = $('.seg [aria-current="true"]'); if (f) { f.focus(); return; } }
@@ -4531,7 +4534,7 @@ const addSubBtn = (label = "Add your first subscription", cls = "btn-primary") =
 const KIND_L = { sub: "Subscription", bill: "Bill", pay: "Pay" };
 const kindHref = (k) => (k === "bill" ? "#/bills" : k === "pay" ? (isEmp() ? "#/me" : "#/team") : "#/subscriptions");
 const MF = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
-const schedRow = (x, od) => { const d = new Date(isoDay(x.date) * DAY); return h`<li><a class="row uprow" href="${kindHref(x.kind)}"><span class="dblk" aria-hidden="true"><span class="m">${MF.format(d)}</span><span class="d">${d.getUTCDate()}</span></span><span class="row-n"><span class="vh">${fmtISO(x.date)}: </span>${x.name}</span><span class="row-a">${wsMoney(x.amount, x.currency)}</span><span class="row-m">${KIND_L[x.kind] || "Payment"} · ${od ? h`<span class="t-od">${relISO(x.date)}</span>` : relISO(x.date)}${x.kind === "bill" ? "" : " · planned"}</span></a></li>`; };
+const schedRow = (x, od) => { const d = new Date(isoDay(x.date) * DAY); return h`<li><a class="row uprow" href="${kindHref(x.kind)}"><span class="dblk" aria-hidden="true"><span class="m">${MF.format(d)}</span><span class="d">${d.getUTCDate()}</span></span><span class="row-n"><span class="vh">${fmtISO(x.date)}: </span>${x.kind === "pay" && isEmp() ? "Payday" : x.name}</span><span class="row-a">${wsMoney(x.amount, x.currency)}</span><span class="row-m">${KIND_L[x.kind] || "Payment"} · ${od ? h`<span class="t-od">${relISO(x.date)}</span>` : relISO(x.date)}${x.kind === "bill" ? "" : " · planned"}</span></a></li>`; };
 function wsAlertItem(a) {
   const kind = String(a.kind || a.type || a.code || ""), lvl = String(a.level || a.severity || a.tone || "");
   const tone = /overdue|bad|error|danger|critical/i.test(kind + " " + lvl) ? "bad" : /pending|payout|due|ending|remind|warn|soon|upcoming/i.test(kind + " " + lvl) ? "wait" : "good";
@@ -4572,7 +4575,7 @@ WSV.home = {
     <div class="g12">
       <div class="c8 stack">
         <section class="panel" aria-labelledby="due-h"><div class="panel-h"><h2 id="due-h">Due in the next 7 days</h2></div>${wsec("due7", ["schedule", "bills", "subs"], wsDue7, () => skRows(3, 52))}</section>
-        <section class="panel" aria-labelledby="pj-h">${wsec("plan60", ["schedule"], wsPlan60, () => h`<div class="proj" style="border-top:0">${skBar("40%", 14)}${skBar("100%", 160, "margin-top:16px;border-radius:8px")}</div>`, (el) => bindProj(el))}</section>
+        <section class="panel" aria-labelledby="pj-h">${wsec("plan60", ["schedule", "subs", "bills", "members"], wsPlan60, () => h`<div class="proj" style="border-top:0">${skBar("40%", 14)}${skBar("100%", 160, "margin-top:16px;border-radius:8px")}</div>`, (el) => bindProj(el))}</section>
       </div>
       <div class="c4 stack">
         <section class="panel" aria-labelledby="mc-h"><div class="panel-h"><h2 id="mc-h">Subscriptions</h2><a class="more" href="#/subscriptions">All</a></div>${wsec("mcost", ["subs"], wsMonthly, () => skRows(1, 72))}</section>
@@ -4594,7 +4597,7 @@ function wsGreet() {
   else if (wk.length) { line = `${plural(wk.length, "payment")} due in the next 7 days, ${wsMoneyT(sumM(wk))} planned.`; detail = ` Next: ${wk[0].name}, ${relISO(wk[0].date)}.`; btn = [kindHref(wk[0].kind), "See what’s due"]; }
   else if (!(WS.subs || []).length && !(WS.bills || []).length) { line = "Your workspace is ready."; detail = " Start with the subscriptions you pay for; Takara reminds you before each one is due."; }
   else { const nx = sched.find((x) => isoDay(x.date) > t + 7); line = "Nothing is due in the next 7 days."; if (nx) detail = ` Next: ${nx.name}, ${fmtISO(nx.date)}.`; }
-  return h`<div class="say greet" data-tour="needs">${avatar()}<div class="greet-t"><p class="greet-h">${tod}${first ? `, ${first}` : ""}. Here’s ${WS.biz.name} today.</p><p class="greet-n"><b>${line}</b><span class="d">${detail}</span></p></div>${btn ? h`<a class="btn btn-secondary btn-sm" href="${btn[0]}">${btn[1]}</a>` : !(WS.subs || []).length ? addSubBtn("Add a subscription", "btn-secondary") : ""}</div>`;
+  return h`<div class="say greet" data-tour="needs">${avatar()}<div class="greet-t"><p class="greet-h">${tod}${first ? `, ${first}` : ""}. Here’s ${WS.biz.name} today.</p><p class="greet-n"><b>${line}</b><span class="d">${detail}</span></p></div>${btn ? h`<a class="btn btn-secondary btn-sm" href="${btn[0]}">${btn[1]}</a>` : ""}</div>`;
 }
 function wsDue7() {
   const t = tDay(), od = (WS.bills || []).filter(billOverdue).map((b) => ({ date: b.dueDate, kind: "bill", id: b.id, name: b.vendor, amount: b.amount, currency: b.currency }));
@@ -4611,7 +4614,10 @@ function wsDue7() {
 function wsPlan60() {
   const t0 = tDay(), t1 = t0 + 60, items = (WS.schedule || []).filter((x) => isoOK(x.date) && isoDay(x.date) >= t0 && isoDay(x.date) <= t1);
   const head = (sub) => h`<div class="proj-h"><h2 class="h2" id="pj-h">Planned payments, next 60 days</h2><p>${sub}</p></div>`;
-  if (!items.length) return h`<div class="proj" style="border-top:0">${head("Nothing planned yet.")}</div>${wsEmpty("Subscriptions, bills with a due date and team pay schedules add up here, day by day. Planned amounts are reminders: nothing is paid automatically.", addSubBtn())}`;
+  if (!items.length) {
+    const any = (WS.subs || []).some(subLive) || (WS.bills || []).some((b) => b.status === "open") || (WS.members || []).some((m) => m.pay);
+    return h`<div class="proj" style="border-top:0">${head(any ? "Nothing due in the next 60 days." : "Nothing planned yet.")}</div>${any ? wsEmpty("Later due dates show up here once they’re within 60 days. Planned amounts are reminders: nothing is paid automatically.", h`<button class="btn btn-secondary btn-sm" type="button" data-act="ws-bill-add">${IC.plus()}Add a bill</button>`) : wsEmpty("Subscriptions, bills with a due date and team pay schedules add up here, day by day. Planned amounts are reminders: nothing is paid automatically.", addSubBtn())}`;
+  }
   const byDay = new Map();
   for (const x of items) { const d = isoDay(x.date); const g = byDay.get(d) || { day: d, amt: 0, names: [] }; g.amt += micro(x.amount); g.names.push(x.name); byDay.set(d, g); }
   let run = 0; const steps = [...byDay.values()].sort((a, b) => a.day - b.day).map((g) => { run += g.amt; return { day: g.day, amt: g.amt / 1e6, tot: run / 1e6, names: g.names }; });
@@ -4652,7 +4658,7 @@ function wsTreasuryBody() {
   if (!c) return wsEmpty("No answer from the treasury yet.");
   const bal = Number(c.balance) / 1e6, planned = sumM(WS.schedule || []);
   return h`<div class="wsfig" style="padding-bottom:12px"><p class="fig-l">In treasury</p><p class="fig-v">${wsNum(bal)}<span class="u"> ${NET.token}</span></p><p class="fig-c">${c.paused ? "Paused by an owner" : "Running"} · read live from ${acct(t.contract)}</p></div>
-    <dl class="ddl" style="padding:0 24px 12px"><dt>Set aside</dt><dd>Sealed on chain</dd><dt>Free to spend</dt><dd>Sealed on chain</dd><dt>Planned, 60 days</dt><dd>${wsMoney(planned)}</dd></dl>
+    <dl class="ddl" style="padding:0 24px 12px"><dt>Set aside</dt><dd>Sealed</dd><dt>Free to spend</dt><dd>Sealed</dd><dt>Planned, 60 days</dt><dd>${wsMoney(planned)}</dd></dl>
     <p class="wsplan" style="padding-bottom:20px">Set aside and free to spend are worked out inside the treasury’s engine and stay sealed. Planned comes from your schedule here, not from the chain. ${ext(ADDRURL(t.contract), "View the contract")}</p>`;
 }
 
@@ -4836,7 +4842,7 @@ function wsImportCheck(text) {
   const rows = csvParse(text); if (!rows.length) return { error: "That file has no rows." };
   const head = rows[0].map((x) => String(x).trim().toLowerCase().replace(/\s+/g, "_"));
   const col = {}; for (const [k, names] of Object.entries(IMP_COLS)) { const i = head.findIndex((x) => names.includes(x) || names.includes(x.replace(/_/g, ""))); if (i >= 0) col[k] = i; }
-  if (col.name == null) return { error: "The first row needs a “name” column. Optional columns: email, role, pay_amount, pay_cadence, next_pay_date, account." };
+  if (col.name == null || col.accountId == null) return { error: "The first row needs “name” and “account” columns. Optional: email, role, pay_amount, pay_cadence, next_pay_date." };
   const seen = new Set(), out = [];
   rows.slice(1).forEach((r, n) => {
     const get = (k) => (col[k] == null ? "" : String(r[col[k]] ?? "").trim());
@@ -4849,7 +4855,8 @@ function wsImportCheck(text) {
     if (!why && amt && vAmount(amt)) why = "Pay amount isn’t a number above 0";
     if (!why && cad && !PAY_CAD.includes(cad)) why = "Pay cadence must be weekly, biweekly or monthly";
     if (!why && next && !isoOK(next)) why = "Next pay date must be YYYY-MM-DD";
-    if (!why && acc && vAcct(acc)) why = vAcct(acc);
+    if (!why && !acc) why = "Needs a NEAR account (account column): people are added with their own wallet account";
+    if (!why && vAcct(acc)) why = vAcct(acc);
     const key = (email || acc || d.name).toLowerCase();
     if (!why && seen.has(key)) why = "Duplicate of an earlier row";
     if (!why && (WS.members || []).some((m) => (acc && m.accountId === acc) || (email && m.email && m.email.toLowerCase() === email.toLowerCase()))) why = "Already in this business";
@@ -4864,7 +4871,7 @@ function wsImportCheck(text) {
 function wsImportDialog() {
   const I = WS.imp || { stage: "pick" };
   let body;
-  if (I.stage === "pick") body = h`<p class="lead">A CSV with a header row. Required: name. Optional: email, role (admin, signer or employee), pay_amount, pay_cadence (weekly, biweekly or monthly), next_pay_date (YYYY-MM-DD), account.</p>
+  if (I.stage === "pick") body = h`<p class="lead">A CSV with a header row. Required: name and account (their NEAR account). Optional: email, role (admin, signer or employee), pay_amount, pay_cadence (weekly, biweekly or monthly), next_pay_date (YYYY-MM-DD). To add someone without their account, send an invite instead.</p>
     <form class="wsform" data-wsform="impcheck" novalidate>${wfld("im-file", "CSV file", h`<input class="ocinp" type="file" id="im-file" name="file" accept=".csv,text/csv" aria-describedby="im-file-e" style="padding-top:8px">`)}
       ${wfld("im-text", "Or paste the rows", h`<textarea class="txt" id="im-text" name="text" rows="4" spellcheck="false" aria-describedby="im-text-e" placeholder="name,email,role,pay_amount,pay_cadence,next_pay_date"></textarea>`)}
       <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot" style="margin-top:4px"><button class="btn btn-secondary" type="button" data-act="ws-dlg-close">Cancel</button><button class="btn btn-primary" type="submit">Check rows</button></div></form>`;
@@ -4875,7 +4882,7 @@ function wsImportDialog() {
       <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot"><button class="btn btn-secondary" type="button" data-act="ws-imp-back">Choose another file</button><button class="btn btn-primary" type="button" data-act="ws-imp-go"${ok.length ? "" : raw(" disabled")}>Import ${plural(ok.length, "person", "people")}</button></div>`;
   } else {
     const r = I.result || {}, n = Array.isArray(r.added) ? r.added.length : Number(r.added) || 0, sk = Array.isArray(r.skipped) ? r.skipped : [];
-    body = h`<p class="lead">Added ${plural(n, "person", "people")}.${sk.length ? ` ${sk.length} skipped by the server:` : ""}</p>${sk.length ? h`<div class="impbox"><table class="imp-t"><thead><tr><th scope="col">Row</th><th scope="col">Reason</th></tr></thead><tbody>${sk.map((x) => h`<tr><td class="mono">${typeof x.row === "number" ? x.row : x.row && x.row.name ? x.row.name : JSON.stringify(x.row)}</td><td class="bad">${x.reason || "Skipped"}</td></tr>`)}</tbody></table></div>` : ""}
+    body = h`<p class="lead">Added ${plural(n, "person", "people")}.${sk.length ? ` ${sk.length} skipped by the server:` : ""}</p>${sk.length ? h`<div class="impbox"><table class="imp-t"><thead><tr><th scope="col">Row</th><th scope="col">Reason</th></tr></thead><tbody>${sk.map((x) => { const src = typeof x.row === "number" && I.sent ? I.sent[x.row] : null; return h`<tr><td class="mono">${src ? `${src.row} · ${src.d.name}` : String(x.row)}</td><td class="bad">${cap(String(x.reason || "Skipped"))}</td></tr>`; })}</tbody></table></div>` : ""}
       <div class="dfoot"><button class="btn btn-primary" type="button" data-act="ws-dlg-close">Done</button></div>`;
   }
   wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">Import people from CSV</h2>${body}`);
@@ -4908,7 +4915,7 @@ function wsMyPay() {
 function wsMyPayout() {
   const me = wsSelf(), cur0 = me.payout && me.payout.address, pend = me.payoutPending;
   return h`<div class="panel-b"><dl class="wsset"><dt>Current</dt><dd>${cur0 ? h`<span class="mono" translate="no">${cur0}</span>` : h`<span class="muted">None yet</span>`}</dd></dl>
-    ${pend ? h`<p class="note" style="margin-top:12px" role="status"><b>Waiting for approval:</b> <span class="mono" translate="no">${pend.address}</span>${pend.requestedAt ? `, asked ${fmtISO(wsDateOf(pend.requestedAt) || "")}` : ""}. Your pay keeps going to the current address until an owner, admin or signer approves it.</p>` : ""}
+    ${pend ? h`<p class="note" style="margin-top:12px" role="status"><b>Waiting for approval:</b> <span class="mono" translate="no">${pend.address}</span>${pend.requestedAt ? `, asked ${fmtISO(wsDateOf(pend.requestedAt) || "")}` : ""}. ${cur0 ? "Your pay keeps going to the current address until an owner, admin or signer approves it." : "An owner, admin or signer approves it before it’s used."}</p>` : ""}
     <form class="wsform" data-wsform="payout" novalidate>${wfld("po-addr", pend ? "Change the requested address" : cur0 ? "New payout address" : "Payout address", winp("po-addr", "address", "", `autocomplete="off" spellcheck="false" placeholder="${WS.acct || ""}"`, true), `A NEAR account that receives USDC. ${canMoney() ? "" : "A manager approves it before it’s used."}`)}
       <p class="dalert" id="wd-err" role="alert" hidden></p><div><button class="btn btn-secondary btn-sm" type="submit">${cur0 || pend ? "Request change" : "Save address"}</button></div></form></div>`;
 }
@@ -4926,7 +4933,7 @@ function wsActivity() {
   const groups = []; let g = null;
   for (const a of list) { const k = wsDateOf(a.at) || ""; if (!g || g.k !== k) { g = { k, items: [] }; groups.push(g); } g.items.push(a); }
   const label = (k) => (!isoOK(k) ? "Earlier" : k === todayISO() ? "Today" : isoDay(k) === tDay() - 1 ? "Yesterday" : fmtISO(k, true));
-  return h`<section class="panel actwrap" aria-label="Activity">${groups.map((gr) => h`<div class="actday"><h3>${label(gr.k)}</h3><ul class="acts">${gr.items.map((a) => h`<li class="act"><span class="act-ic">${ACT_IC(String(a.action || ""))}</span><div><p class="act-s">${a.summary || humanCode(a.action || "change")}</p><p class="act-m">${wsTimeEl(a.at)} · ${a.actor ? (names[a.actor] ? h`<span title="${a.actor}">${names[a.actor]}</span>` : acct(a.actor)) : "Takara"}</p></div><span></span></li>`)}</ul></div>`)}</section>`;
+  return h`<section class="panel actwrap" aria-label="Activity">${groups.map((gr) => h`<div class="actday"><h3>${label(gr.k)}</h3><ul class="acts">${gr.items.map((a) => h`<li class="act"><span class="act-ic">${ACT_IC(String(a.action || ""))}</span><div><p class="act-s">${isoText(a.summary || humanCode(a.action || "change"))}</p><p class="act-m">${wsTimeEl(a.at)} · ${a.actor ? (names[a.actor] ? h`<span title="${a.actor}">${names[a.actor]}</span>` : acct(a.actor)) : "Takara"}</p></div><span></span></li>`)}</ul></div>`)}</section>`;
 }
 
 /* ---------- Settings ---------- */
@@ -5188,9 +5195,9 @@ document.addEventListener("click", async (e) => {
   else if (act === "ws-import") { WS.imp = { stage: "pick" }; wsImportDialog(); }
   else if (act === "ws-imp-back") { WS.imp = { stage: "pick" }; wsImportDialog(); }
   else if (act === "ws-imp-go") {
-    const rows = (WS.imp && WS.imp.rows || []).filter((r) => !r.why).map((r) => r.d); if (!rows.length) return;
+    const ok = (WS.imp && WS.imp.rows || []).filter((r) => !r.why), rows = ok.map((r) => r.d); if (!rows.length) return;
     t.disabled = true;
-    try { const res = await wsApi(BZ("/import"), { method: "POST", body: { what: "members", rows } }); WS.imp = { stage: "done", result: res }; wsImportDialog(); afterTeam(); }
+    try { const res = await wsApi(BZ("/import"), { method: "POST", body: { what: "members", rows } }); WS.imp = { stage: "done", result: res, sent: ok }; wsImportDialog(); afterTeam(); }
     catch (er) { t.disabled = false; if (er.status !== 401) { const el = $("#wd-err"); if (el) { el.textContent = er.message; el.hidden = false; } } }
   }
   else if (act === "ws-tre-unlink") { if (await wsConfirm({ title: "Unlink the treasury?", text: `Home stops showing ${WS.biz.treasury.contract}. Nothing changes on chain, and you can link it again later.`, ok: "Unlink" })) wsAct(null, () => wsApi(BZ("/treasury"), { method: "DELETE" }), "Treasury unlinked.", async (r) => { const b = one(r, "business"); if (b && b.id) WS.biz = b; else await wsReloadBiz(); if (WS.biz && WS.biz.treasury) WS.biz = Object.assign({}, WS.biz, { treasury: null }); WS.tre = null; WS.st.tre = null; wsRerender(); }); }
@@ -5211,7 +5218,7 @@ document.addEventListener("change", (e) => {
     else if (t.value !== WS.bizId) wsOpenBiz(t.value);
   }
   if (t.id === "if-role" || t.id === "rf-role") { const hnt = $(`#${t.id}-h`); if (hnt) hnt.textContent = ROLE_D[t.value] || ""; }
-  if (t.id === "cb-tz") { const hnt = $("#cb-tz-h"); if (hnt) hnt.textContent = `Today there is ${fmtISO(isoIn(t.value), true)}.`; }
+  if (t.id === "cb-tz") { const hnt = $("#cb-tz-h"); if (hnt) hnt.textContent = `It’s ${fmtISO(isoIn(t.value), true)} there today.`; }
 });
 document.addEventListener("input", (e) => {
   if (MODE !== "ws") return;
