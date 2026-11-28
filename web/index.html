@@ -3099,6 +3099,7 @@ function onRoute(e) {
   if (cur && cur.key === r.key) return;
   const sameView = cur && cur.view === r.view;
   renderView(r);
+  if (sameView && r.view === "treasury") { const f = $('.alloc [aria-current="true"]') || $('.alloc a'); if (f) { f.focus({ preventScroll: true }); return; } } // a filter click keeps the place
   if (sameView) { const f = $('.seg [aria-current="true"], .tabs [aria-current="page"]'); if (f) { f.focus(); return; } }
   $("#h1").focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -3460,7 +3461,7 @@ function openPreSheet(need, from) {
   const own = h`<li${need === "owner" ? raw(' class="need"') : ""}><span class="r">For owner actions: the owner</span><span class="mono" translate="no">${ownA}</span><span class="w">Pause or resume, revoke ${AGENT.name}, recover funds, release money set aside for a bill.</span></li>`;
   const err = preDlg._err; preDlg._err = null; preDlg._need = need;
   const list = walletChoices();
-  $("#pre-body").innerHTML = part(h`<h2 id="pre-title" tabindex="-1">Connect a wallet</h2><p class="lead">${need === "owner" ? h`Owner actions need ${acct(ownA)} on ${netName()}.` : h`Approvals need ${acct(sigA)} on ${netName()}.`}</p>
+  $("#pre-body").innerHTML = part(h`<h2 id="pre-title" tabindex="-1">Connect a wallet</h2><p class="lead">${need === "any" ? h`Adding funds needs a wallet on ${netName()} that holds ${symbol()}. Anyone can add funds.` : need === "owner" ? h`Owner actions need ${acct(ownA)} on ${netName()}.` : h`Approvals need ${acct(sigA)} on ${netName()}.`}</p>
     <ul class="pre-accts">${need === "owner" ? h`${own}${mgr}` : h`${mgr}${own}`}</ul>
     ${err ? h`<div class="dalert wl-err" role="alert"><span>${err.text}</span><button class="linkbtn" type="button" data-act="wal-pick" data-id="${err.id}">Try again</button></div>` : ""}
     <p class="wl-h" id="wl-h">Choose your wallet</p>
@@ -3746,7 +3747,7 @@ async function signPolicyWithWallet(tryAnyway) {
 function ownerControls(o) {
   if (!o) {
     const p = S.public.data, f = (S.report.data && S.report.data.figures) || {}, m = S.report.data ? model() : null;
-    o = { paused: p.paused, agent: p.agent, owners: p.owners || [], signers: p.signers || [], treasury: p.treasury, bal: Number(String(f.treasury_balance).replace(/,/g, "")), sp: m ? m.sp : null, agentCtl: true, pre: "oc", slot: "own", sendTo: (p.owners || [])[0] || "" };
+    o = { paused: p.paused, agent: p.agent, owners: p.owners || [], signers: p.signers || [], treasury: p.treasury, bal: Number.isFinite(Number(String(f.treasury_balance).replace(/,/g, ""))) && f.treasury_balance != null ? Number(String(f.treasury_balance).replace(/,/g, "")) : (txCtx() || {}).balance, sp: m ? m.sp : null, agentCtl: true, pre: "oc", slot: "own", sendTo: (p.owners || [])[0] || "" };
     if (lens() === "manager") return h`<p class="oc-d">Owner only (${join(o.owners.map(acct), ", ")}).</p>`;
     if (readOnlyLens()) return h`<p class="oc-d">Owner only. Hidden in this lens.</p>`;
   }
