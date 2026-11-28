@@ -203,7 +203,7 @@ function cleanBill(body, base, { create }) {
   const has = (k) => body[k] !== undefined;
   if (create || has("vendor")) b.vendor = vName(body.vendor, "vendor");
   if (create || has("amount")) b.amount = vAmount(body.amount);
-  if (create || has("currency")) b.currency = body.currency == null || body.currency === "" ? "USDC" : /^[A-Z]{3,6}$/.test(body.currency) ? body.currency : fail(400, "bad_currency", "currency must be a code such as USDC");
+  if (create || has("currency")) b.currency = body.currency == null || body.currency === "" ? "USDC" : typeof body.currency === "string" && /^[A-Z]{3,6}$/.test(body.currency) ? body.currency : fail(400, "bad_currency", "currency must be a code such as USDC");
   if (create || has("dueDate")) b.dueDate = vDate(body.dueDate, "dueDate");
   if (has("notes")) { const v = vText(body.notes, "notes", 500); if (v == null) delete b.notes; else b.notes = v; }
   if (has("status")) {
@@ -538,6 +538,17 @@ export function createWorkspaceApi(opts = {}) {
     return out.filter(Boolean);
   }
   const owners = (doc) => doc.members.filter((m) => m.role === "owner");
+  /**
+   * Open invites carry their creator's authority, and the creator holds the code. When a member is removed
+   * (role null) or demoted, drop the invites they made that their new role couldn't make. Returns the codes.
+   */
+  function dropInvitesBy(doc, acct, role) {
+    const keep = (i) => i.createdBy !== acct || (MANAGE.includes(role) && (i.role !== "owner" || role === "owner"));
+    const gone = doc.invites.filter((i) => !keep(i)).map((i) => i.code);
+    if (gone.length) doc.invites = doc.invites.filter(keep);
+    return gone;
+  }
+  const delPointers = (codes) => Promise.all(codes.map((code) => getStore().del(inviteKey(code)).catch(() => false)));
   const findMember = (doc, acct) => doc.members.find((m) => m.accountId === acct) ?? fail(404, "not_found", "No such member.");
   const findSub = (doc, id) => doc.subs.find((x) => x.id === id) ?? fail(404, "not_found", "No such subscription.");
   const findBill = (doc, id) => doc.bills.find((x) => x.id === id) ?? fail(404, "not_found", "No such bill.");
@@ -637,7 +648,7 @@ export function createWorkspaceApi(opts = {}) {
     strictKeys(c.body, ["role", "pay", "name"]);
     const m = findMember(doc, c.params.acct);
     if (m.role === "owner" && me.role !== "owner") fail(403, "forbidden", "Only an owner can change an owner.");
-    let roleChanged = false;
+    let roleChanged = false, dropped = [];
     if (c.body.role !== undefined && c.body.role !== m.role) {
       const role = vEnum(c.body.role, ROLES, "role");
       if (role === "owner" && me.role !== "owner") fail(403, "forbidden", "Only an owner can make someone an owner.");
@@ -645,6 +656,7 @@ export function createWorkspaceApi(opts = {}) {
       log(doc, me.accountId, "member.role", `${m.name}: ${m.role} -> ${role}`, now());
       m.role = role;
       roleChanged = true;
+      dropped = dropInvitesBy(doc, m.accountId, role);
     }
     if (c.body.name !== undefined) m.name = vName(c.body.name);
     if (c.body.pay !== undefined) {
@@ -653,15 +665,16 @@ export function createWorkspaceApi(opts = {}) {
     }
     if (c.body.name !== undefined && c.body.pay === undefined && !roleChanged) log(doc, me.accountId, "member.update", `Renamed member to ${m.name}`, now());
     const out = memberOut(m, today);
-    return { out, after: roleChanged ? () => indexSet(doc.business.network, m.accountId, doc.business.id, m.role) : null };
+    return { out, after: roleChanged ? () => Promise.all([indexSet(doc.business.network, m.accountId, doc.business.id, m.role), delPointers(dropped)]) : null };
   }));
   route("DELETE", "v1/biz/:id/members/:acct", (c) => mutate(c, MANAGE, (doc, me) => {
     const m = findMember(doc, c.params.acct);
     if (m.role === "owner" && me.role !== "owner") fail(403, "forbidden", "Only an owner can remove an owner.");
     if (m.role === "owner" && owners(doc).length === 1) fail(409, "last_owner", "You can't remove the last owner.");
     doc.members = doc.members.filter((x) => x !== m);
-    log(doc, me.accountId, "member.remove", `Removed ${m.name} (${m.accountId})`, now());
-    return { out: { ok: true }, after: () => indexSet(doc.business.network, m.accountId, doc.business.id, null) };
+    const dropped = dropInvitesBy(doc, m.accountId, null);
+    log(doc, me.accountId, "member.remove", `Removed ${m.name} (${m.accountId})${dropped.length ? `, and cancelled ${plural(dropped.length, "invite")} they had sent` : ""}`, now());
+    return { out: { ok: true }, after: () => Promise.all([indexSet(doc.business.network, m.accountId, doc.business.id, null), delPointers(dropped)]) };
   }));
   route("POST", "v1/biz/:id/members/:acct/payout", (c) => mutate(c, null, (doc, me, today) => {
     strictKeys(c.body, ["address"]);

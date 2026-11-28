@@ -1,7 +1,7 @@
 // Workspace API tests: node --test platform/test/   (file store in a temp dir, RPC mocked)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -701,4 +701,35 @@ test("preview deployments keep workspace data apart from production", async () =
   assert.equal(storePrefix({ VERCEL_REGION: "dev1" }), "dev/");
   assert.equal(storePrefix({}), "dev/");
   assert.equal(storePrefix({ VERCEL_ENV: "preview", TAKARA_WS_PREFIX: "x/" }), "x/");
+});
+
+test("invites die with their creator's authority: removal and demotion cancel them", async () => {
+  const env = setup();
+  const { A, D, id } = await team(env);
+  const X = await signIn(env, "xavier.near"), M = await signIn(env, "mallory.near"), N = await signIn(env, "nina.near");
+  const xi = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: A, body: { name: "Xavier", role: "owner" } });
+  assert.equal((await call(env.api, "POST", `v1/invites/${xi.body.code}/accept`, { token: X, body: {} })).status, 201);
+  // a removed admin's invite stops working
+  const di = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: D, body: { name: "Sock", role: "admin" } });
+  const keep = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: A, body: { name: "Kept", role: "employee" } });
+  assert.equal((await call(env.api, "DELETE", `v1/biz/${id}/members/dan.near`, { token: A })).status, 200);
+  assert.equal((await call(env.api, "POST", `v1/invites/${di.body.code}/accept`, { token: M, body: {} })).status, 404);
+  assert.equal(await env.store.get(`ws/invite/${createHash("sha256").update(di.body.code).digest("hex")}.json`), null, "pointer deleted");
+  assert.ok((await call(env.api, "GET", `v1/biz/${id}/invites`, { token: A })).body.some((i) => i.code === keep.body.code), "other invites stay");
+  // a demoted owner's owner invite stops working; owner -> admin keeps their non-owner invites
+  const xo = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: X, body: { name: "Sock 2", role: "owner" } });
+  const xe = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: X, body: { name: "Hire", role: "employee" } });
+  assert.equal((await call(env.api, "PATCH", `v1/biz/${id}/members/xavier.near`, { token: A, body: { role: "admin" } })).status, 200);
+  assert.equal((await call(env.api, "POST", `v1/invites/${xo.body.code}/accept`, { token: N, body: {} })).status, 404);
+  const codes = (await call(env.api, "GET", `v1/biz/${id}/invites`, { token: A })).body.map((i) => i.code);
+  assert.ok(codes.includes(xe.body.code) && !codes.includes(xo.body.code));
+  // admin -> employee drops the rest
+  assert.equal((await call(env.api, "PATCH", `v1/biz/${id}/members/xavier.near`, { token: A, body: { role: "employee" } })).status, 200);
+  assert.equal((await call(env.api, "POST", `v1/invites/${xe.body.code}/accept`, { token: N, body: {} })).status, 404);
+});
+
+test("bill currency must be a string code", async () => {
+  const env = setup();
+  const { S, id } = await team(env);
+  assert.equal((await call(env.api, "POST", `v1/biz/${id}/bills`, { token: S, body: { vendor: "AWS", amount: "1", dueDate: "2026-02-01", currency: ["USDC"] } })).status, 400);
 });

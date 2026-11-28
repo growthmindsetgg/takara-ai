@@ -89,6 +89,7 @@ GET    /api/v1/invites/:code                      (signed-in) → { bizName, rol
 POST   /api/v1/invites/:code/accept {name, payoutAddress?}  → Member; adds acct index; invite deleted
 PATCH  /api/v1/biz/:id/members/:acct {role?, pay?, name?}   (owner/admin; owners only by owners)
 DELETE /api/v1/biz/:id/members/:acct              (owner/admin; cannot remove last owner)
+                                                   Removing a member, or changing their role, cancels the open invites they created that their new role couldn't create.
 POST   /api/v1/biz/:id/members/:acct/payout {address}       (self → pending; owner/admin/signer → applies)
 POST   /api/v1/biz/:id/members/:acct/payout/approve | /reject {address?}   (owner/admin/signer, not self; address = the pending address reviewed, 409 payout_changed if it moved)
 GET/POST          /api/v1/biz/:id/subs        · PATCH/DELETE /api/v1/biz/:id/subs/:sid
