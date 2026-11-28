@@ -326,8 +326,8 @@ async function run(opts) {
       expectStatus("GET schedule?days=60", sc, 200);
       check(`schedule has the bill on ${billDue}`, items.some((i) => i.kind === "bill" && i.id === billId && i.date === billDue), `items: ${sc.snippet}`, sc);
       check(`schedule has the yearly sub on ${yearlyStart}`, items.some((i) => i.kind === "sub" && i.id === yearlyId && i.date === yearlyStart), `items: ${sc.snippet}`, sc);
-      const monthlyIn = items.some((i) => i.kind === "sub" && i.id === monthlyId);
-      note(`monthly sub (overdue, due 2026-03-31) ${monthlyIn ? "is" : "is not"} in the 60-day schedule`);
+      // The contract doesn't say where a past-due cycle sits in the schedule, so only its presence is checked.
+      check("schedule has the monthly sub (overdue since 2026-03-31)", items.some((i) => i.kind === "sub" && i.id === monthlyId), `items: ${sc.snippet}`, sc);
       check("schedule is sorted by date", items.every((x, i) => i === 0 || String(items[i - 1].date) <= String(x.date)), `order: ${items.map((i) => i.date).join(", ")}`, sc);
 
       const al = await http("GET", `${P}/alerts`, { token: A.token });
