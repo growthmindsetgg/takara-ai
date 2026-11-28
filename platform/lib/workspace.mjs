@@ -156,6 +156,24 @@ function log(doc, actor, action, summary, nowMs) {
   if (doc.log.length > LIMITS.log) doc.log.length = LIMITS.log;
 }
 
+/** Who asked for a pending payout change: requestedBy, else the member (requests made before requestedBy existed were their own). */
+const requesterOf = (m) => m.payoutPending?.requestedBy ?? m.accountId;
+const nameOf = (doc, acct) => doc.members.find((x) => x.accountId === acct)?.name ?? acct;
+/** Can `who` decide on m's pending payout change? An owner, admin or signer who is neither the requester nor the member;
+ *  if nobody like that exists, an owner. */
+function canDecidePayout(doc, m, who) {
+  const req = requesterOf(m);
+  const eligible = (x) => FIN.includes(x.role) && x.accountId !== req && x.accountId !== m.accountId;
+  return eligible(who) || (who.role === "owner" && !doc.members.some(eligible));
+}
+function payoutPendingText(doc, m, me) {
+  const req = requesterOf(m), addr = m.payoutPending.address;
+  if (m.accountId === me.accountId) return req === me.accountId ? `Your payout address change to ${addr} is waiting for approval.` : `${nameOf(doc, req)} asked to change your payout address to ${addr}. It's waiting for approval.`;
+  if (req === me.accountId) return `You asked to change ${m.name}'s payout address to ${addr}. It's waiting for another owner, admin or signer to approve it.`;
+  const who = req === m.accountId ? `${m.name} asked to change their payout address` : `${nameOf(doc, req)} asked to change ${m.name}'s payout address`;
+  return `${who} to ${addr}. ${canDecidePayout(doc, m, me) ? "Approve or reject it." : "Another owner, admin or signer approves it."}`;
+}
+
 function payNext(pay, today) {
   return pay ? firstOnOrAfter(pay.nextDate, pay.cadence, today) : null;
 }
@@ -262,8 +280,7 @@ export function alerts(doc, me, today, nowMs) {
     }
     for (const m of doc.members) {
       if (!m.payoutPending) continue;
-      const self = m.accountId === me.accountId;
-      add({ kind: "payout_pending", type: "member", id: m.accountId, name: m.name, date: m.payoutPending.requestedAt.slice(0, 10), message: self ? `Your payout address change to ${m.payoutPending.address} is waiting for another owner, admin or signer to approve it.` : `${m.name} asked to change their payout address to ${m.payoutPending.address}. Approve or reject it.` });
+      add({ kind: "payout_pending", type: "member", id: m.accountId, name: m.name, date: m.payoutPending.requestedAt.slice(0, 10), message: payoutPendingText(doc, m, me) });
     }
     if (MANAGE.includes(me.role)) {
       for (const i of doc.invites) {
@@ -273,7 +290,7 @@ export function alerts(doc, me, today, nowMs) {
     }
   } else {
     const m = doc.members.find((x) => x.accountId === me.accountId);
-    if (m.payoutPending) add({ kind: "payout_pending", type: "member", id: m.accountId, name: m.name, date: m.payoutPending.requestedAt.slice(0, 10), message: `Your payout address change to ${m.payoutPending.address} is waiting for approval.` });
+    if (m.payoutPending) add({ kind: "payout_pending", type: "member", id: m.accountId, name: m.name, date: m.payoutPending.requestedAt.slice(0, 10), message: payoutPendingText(doc, m, me) });
     const next = payNext(m.pay, today);
     if (next && diffDays(today, next) <= 7) add({ kind: "pay_upcoming", type: "member", id: m.accountId, name: m.name, date: next, amount: m.pay.amount, message: `Your next pay day is ${next === today ? "today" : next} (${fmtAmt(m.pay.amount)}).` });
   }
@@ -298,7 +315,7 @@ export function ask(doc, me, question, today) {
       const next = payNext(self.pay, today);
       parts.push(next ? `Your next pay day is ${when(next, today)}: ${fmtAmt(self.pay.amount)}, paid ${self.pay.cadence}.` : "No pay schedule is set for you in this workspace yet.");
       if (self.payout) parts.push(`Your payout address is ${self.payout.address}.`);
-      if (self.payoutPending) parts.push(`Your change to ${self.payoutPending.address} is waiting for approval.`);
+      if (self.payoutPending) parts.push(payoutPendingText(doc, self, me));
       return { answer: parts.join(" "), items: next ? [{ date: next, kind: "pay", id: self.accountId, name: self.name, amount: self.pay.amount }] : [] };
     }
     return { answer: "I can answer questions about your own pay and payout address. Everything else in this workspace is visible to owners, admins and signers." };
@@ -682,13 +699,17 @@ export function createWorkspaceApi(opts = {}) {
     if (c.params.acct !== me.accountId && !FIN.includes(me.role)) fail(403, "forbidden", "You can only change your own payout address.");
     const m = findMember(doc, c.params.acct);
     const self = m.accountId === me.accountId;
+    if (!self && m.role === "owner" && me.role !== "owner") fail(403, "forbidden", "Only an owner can change an owner's payout address.");
     const address = vAccount(doc.business.network, c.body.address, "address");
     const t = isoNow(now());
-    // A self-change waits for someone else, unless an owner has no one else who could approve it.
+    // Applies at once only for an owner changing someone else's address, or an owner with nobody else who could
+    // approve their own change. Everything else waits for an owner, admin or signer who is neither the requester
+    // nor the member.
     const otherApprover = doc.members.some((x) => x.accountId !== me.accountId && FIN.includes(x.role));
-    if (self && (otherApprover || me.role !== "owner")) {
-      m.payoutPending = { address, requestedAt: t };
-      log(doc, me.accountId, "payout.request", `${m.name} asked to change payout address to ${address}`, now());
+    const applies = me.role === "owner" && (!self || !otherApprover);
+    if (!applies) {
+      m.payoutPending = { address, requestedAt: t, requestedBy: me.accountId };
+      log(doc, me.accountId, "payout.request", self ? `${m.name} asked to change payout address to ${address}` : `${me.name} asked to change ${m.name}'s payout address to ${address}`, now());
     } else {
       m.payout = { chain: "near", token: "USDC", address };
       m.payoutPending = null;
@@ -702,8 +723,8 @@ export function createWorkspaceApi(opts = {}) {
       // the decision doesn't silently apply to the new address.
       strictKeys(c.body ?? {}, ["address"]);
       const m = findMember(doc, c.params.acct);
-      if (m.accountId === me.accountId) fail(403, "forbidden", "Someone else has to approve or reject your own payout change.");
       if (!m.payoutPending) fail(409, "nothing_pending", "There's no payout change waiting for approval.");
+      if (!canDecidePayout(doc, m, me)) fail(403, "forbidden", m.accountId === me.accountId ? "Someone else has to approve or reject your own payout change." : "Someone other than the person who asked for this change has to approve or reject it.");
       const addr = m.payoutPending.address;
       const seen = c.body?.address;
       if (seen != null && seen !== "" && seen !== addr) fail(409, "payout_changed", `The pending payout address changed to ${addr}. Review it again.`);
@@ -795,7 +816,7 @@ export function createWorkspaceApi(opts = {}) {
         // The joiner's own signed-in account applies at once. Any other address waits for approval,
         // so whoever holds a leaked link can't route pay to a third account unseen.
         payout: payout && payout === c.s.acct ? { chain: "near", token: "USDC", address: payout } : null,
-        payoutPending: payout && payout !== c.s.acct ? { address: payout, requestedAt: t } : null,
+        payoutPending: payout && payout !== c.s.acct ? { address: payout, requestedAt: t, requestedBy: c.s.acct } : null,
         pay: inv.payAmount ? { amount: inv.payAmount, cadence: inv.payCadence, nextDate: inv.payNextDate ?? todayIn(d.business.timezone, now()) } : null,
       };
       d.members.push(member);

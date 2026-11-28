@@ -44,7 +44,7 @@ Workspace data is private and stays off the public chain.
 |---|---|
 | `owner` | Everything. A business always has at least one owner. |
 | `admin` | Everything except removing owners, deleting the business and changing roles of owners |
-| `signer` | Manage subscriptions and bills; approve payout-address changes |
+| `signer` | Manage subscriptions and bills; request and approve payout-address changes (never an owner's) |
 | `employee` | Read their own member record, pay schedule and alerts; change their own payout address, which goes to `pending` until an owner, admin or signer approves it; read business name only |
 
 ## Records
@@ -54,7 +54,7 @@ Business     { id, name, network, country?, currency:"USDC", timezone (IANA, def
                treasury: null | { contract, linkedAt, linkedBy } }
 Member       { accountId, name, email?, role, status: "active", joinedAt, invitedBy?,
                payout: { chain:"near", token:"USDC", address } | null,
-               payoutPending: { address, requestedAt } | null,
+               payoutPending: { address, requestedAt, requestedBy } | null,   // requestedBy missing on older records = the member
                pay: { amount, cadence:"weekly"|"biweekly"|"monthly", nextDate:"YYYY-MM-DD" } | null }
 Subscription { id, vendor, amount, currency:"USDC", cadence:"weekly"|"monthly"|"quarterly"|"yearly",
                startDate, nextDueDate, endDate?:"YYYY-MM-DD", status:"active"|"cancelled", cancelledAt?,
@@ -90,8 +90,8 @@ POST   /api/v1/invites/:code/accept {name, payoutAddress?}  → Member; adds acc
 PATCH  /api/v1/biz/:id/members/:acct {role?, pay?, name?}   (owner/admin; owners only by owners)
 DELETE /api/v1/biz/:id/members/:acct              (owner/admin; cannot remove last owner)
                                                    Removing a member, or changing their role, cancels the open invites they created that their new role couldn't create.
-POST   /api/v1/biz/:id/members/:acct/payout {address}       (self → pending; owner/admin/signer → applies)
-POST   /api/v1/biz/:id/members/:acct/payout/approve | /reject {address?}   (owner/admin/signer, not self; address = the pending address reviewed, 409 payout_changed if it moved)
+POST   /api/v1/biz/:id/members/:acct/payout {address}       (self → pending; owner for someone else → applies; admin/signer for someone else → pending; an owner's address: owners only)
+POST   /api/v1/biz/:id/members/:acct/payout/approve | /reject {address?}   (owner/admin/signer who is neither the requester nor the member; if nobody qualifies, an owner; address = the pending address reviewed, 409 payout_changed if it moved)
 GET/POST          /api/v1/biz/:id/subs        · PATCH/DELETE /api/v1/biz/:id/subs/:sid
 POST   /api/v1/biz/:id/subs/:sid/cancel  · POST /api/v1/biz/:id/subs/:sid/paid {tx?}  (advances nextDueDate)
 GET/POST          /api/v1/biz/:id/bills       · PATCH/DELETE /api/v1/biz/:id/bills/:bid
@@ -190,7 +190,12 @@ These are changes from the contract above. Routes and record shapes are unchange
 
    Every error body is `{error, message}`.
 7. **Payout address rules:**
+   - Only an owner may change an owner's payout address. An admin or signer gets 403.
+   - An owner changing someone else's address applies it at once: the owner is the top authority.
+   - An admin or signer changing someone else's address creates `payoutPending` with `requestedBy` set to them. The member's current address stays in use.
    - A self-change goes to `pending` for every role, owners included. One exception: an owner who is the only owner, admin or signer applies their own change directly, because nobody else could approve it.
+   - Approve or reject must come from an owner, admin or signer who is neither `requestedBy` nor the member. If nobody like that exists (for example the only other approver left), an owner decides.
+   - The member sees a `payout_pending` alert naming who asked, so a change made on their behalf is never silent.
    - On `accept`, a `payoutAddress` equal to the joiner's own signed-in account applies at once. Any other address goes to `payoutPending` for approval.
 8. **Subscriptions.**
    - `nextDueDate` defaults to `startDate` and advances only through `/paid`, keeping the anchor day.

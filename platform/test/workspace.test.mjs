@@ -733,3 +733,70 @@ test("bill currency must be a string code", async () => {
   const { S, id } = await team(env);
   assert.equal((await call(env.api, "POST", `v1/biz/${id}/bills`, { token: S, body: { vendor: "AWS", amount: "1", dueDate: "2026-02-01", currency: ["USDC"] } })).status, 400);
 });
+
+test("payout changes by someone else: owner applies, admin or signer requests, a third person approves", async () => {
+  const env = setup();
+  const { A, D, E, S, id } = await team(env); // alice owner, dan admin, sam signer, eve employee
+  const P = (acct) => `v1/biz/${id}/members/${acct}/payout`;
+  const rec = async (acct) => (await call(env.api, "GET", `v1/biz/${id}/members`, { token: A })).body.find((m) => m.accountId === acct);
+
+  // only an owner may change an owner's address
+  for (const tok of [D, S]) assert.equal((await call(env.api, "POST", P("alice.near"), { token: tok, body: { address: "sam.near" } })).status, 403);
+  assert.equal((await rec("alice.near")).payout, null);
+  assert.equal((await rec("alice.near")).payoutPending, null);
+
+  // an owner changing someone else's address applies at once
+  const own = await call(env.api, "POST", P("eve.near"), { token: A, body: { address: "eve.near" } });
+  assert.equal(own.body.payout.address, "eve.near");
+  assert.equal(own.body.payoutPending, null);
+
+  // a signer's change for someone else waits, recording who asked
+  const req = await call(env.api, "POST", P("eve.near"), { token: S, body: { address: "sam.near" } });
+  assert.equal(req.status, 200);
+  assert.equal(req.body.payout.address, "eve.near", "pay keeps going to the current address");
+  assert.equal(req.body.payoutPending.address, "sam.near");
+  assert.equal(req.body.payoutPending.requestedBy, "sam.near");
+  // neither the requester nor the member may decide
+  assert.equal((await call(env.api, "POST", `${P("eve.near")}/approve`, { token: S, body: {} })).status, 403);
+  assert.equal((await call(env.api, "POST", `${P("eve.near")}/approve`, { token: E, body: {} })).status, 403);
+  // the member is told someone else asked
+  const eveAlerts = (await call(env.api, "GET", `v1/biz/${id}/alerts`, { token: E })).body;
+  assert.ok(eveAlerts.some((a) => a.kind === "payout_pending" && /Sam asked to change your payout address to sam\.near/.test(a.message)));
+  const samAlerts = (await call(env.api, "GET", `v1/biz/${id}/alerts`, { token: S })).body;
+  assert.ok(samAlerts.some((a) => a.kind === "payout_pending" && /^You asked to change Eve's payout address/.test(a.message)));
+  // a third person (the admin) rejects it
+  const rej = await call(env.api, "POST", `${P("eve.near")}/reject`, { token: D, body: { address: "sam.near" } });
+  assert.equal(rej.status, 200);
+  assert.equal(rej.body.payout.address, "eve.near");
+
+  // an admin's change for someone else also waits; the signer (a third person) can approve it
+  const dreq = await call(env.api, "POST", P("sam.near"), { token: D, body: { address: "sam-2.near" } });
+  assert.equal(dreq.body.payoutPending.requestedBy, "dan.near");
+  assert.equal((await call(env.api, "POST", `${P("sam.near")}/approve`, { token: S, body: {} })).status, 403, "not the member");
+  assert.equal((await call(env.api, "POST", `${P("sam.near")}/approve`, { token: D, body: {} })).status, 403, "not the requester");
+  const ok = await call(env.api, "POST", `${P("sam.near")}/approve`, { token: A, body: { address: "sam-2.near" } });
+  assert.equal(ok.body.payout.address, "sam-2.near");
+
+  // a member's own change still waits
+  const self = await call(env.api, "POST", P("dan.near"), { token: D, body: { address: "dan-2.near" } });
+  assert.equal(self.body.payoutPending.requestedBy, "dan.near");
+  assert.equal((await call(env.api, "POST", `${P("dan.near")}/approve`, { token: D, body: {} })).status, 403);
+  assert.equal((await call(env.api, "POST", `${P("dan.near")}/approve`, { token: S, body: {} })).status, 200);
+
+  const act = (await call(env.api, "GET", `v1/biz/${id}/activity`, { token: A })).body;
+  assert.ok(act.some((x) => x.action === "payout.request" && x.summary === "Sam asked to change Eve's payout address to sam.near"));
+});
+
+test("with nobody else able to approve, an owner decides", async () => {
+  const env = setup();
+  const A = await signIn(env, "alice.near"), S = await signIn(env, "sam.near");
+  const id = (await call(env.api, "POST", "v1/biz", { token: A, body: { name: "Duo" } })).body.id;
+  const inv = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: A, body: { name: "Sam", role: "signer" } });
+  await call(env.api, "POST", `v1/invites/${inv.body.code}/accept`, { token: S, body: {} });
+  // alice's own change waits for sam; sam leaves before deciding; alice can then decide it herself
+  assert.equal((await call(env.api, "POST", `v1/biz/${id}/members/alice.near/payout`, { token: A, body: { address: "alice-2.near" } })).body.payoutPending.address, "alice-2.near");
+  assert.equal((await call(env.api, "DELETE", `v1/biz/${id}/members/sam.near`, { token: A })).status, 200);
+  const ok = await call(env.api, "POST", `v1/biz/${id}/members/alice.near/payout/approve`, { token: A, body: { address: "alice-2.near" } });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.payout.address, "alice-2.near");
+});

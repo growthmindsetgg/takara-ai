@@ -4451,7 +4451,7 @@ function wsPaintNav() {
   wsBadges();
   if (moreSheet.open) wsPaintSheet();
 }
-const wsPending = () => (WS.members || []).filter((m) => m.payoutPending && m.accountId !== WS.acct).length;
+const wsPending = () => (WS.members || []).filter((m) => m.payoutPending && m.accountId !== WS.acct && m.payoutPending.requestedBy !== WS.acct).length;
 function wsBadges() {
   if (WS.boot !== "ready") return;
   const pend = canMoney() ? wsPending() : 0, od = (WS.bills || []).filter(billOverdue).length;
@@ -4788,16 +4788,16 @@ function wsMembers() {
     ${ms.length <= 1 && canAdmin() ? h`<div class="wscta"><p class="sm muted">Invite people with a link. Each person signs in with their own wallet and sets their own payout address.</p><div class="formfoot"><button class="btn btn-secondary btn-sm" type="button" data-act="ws-invite">Invite your first teammate</button></div></div>` : ""}</section>`;
 }
 function memberRow(m) {
-  const self = m.accountId === WS.acct, pend = m.payoutPending, canAppr = canMoney() && !self;
+  const self = m.accountId === WS.acct, pend = m.payoutPending, mine = !!(pend && pend.requestedBy === WS.acct), canAppr = canMoney() && !self && !mine;
   const ownerLocked = m.role === "owner" && !isOwnerWS();
-  const po = self ? ["ws-mbr-po", m.accountId, "Change my payout address", "Someone else approves it"] : canMoney() ? ["ws-mbr-po", m.accountId, m.payout ? "Change payout address" : "Set payout address", "Applies right away"] : null;
+  const po = self ? ["ws-mbr-po", m.accountId, "Change my payout address", "Someone else approves it"] : canMoney() && !ownerLocked ? ["ws-mbr-po", m.accountId, m.payout ? "Change payout address" : "Set payout address", isOwnerWS() ? "Applies right away" : "Someone else approves it"] : null;
   const menu = canAdmin() || po ? rowMenu(memberLabel(m), `mm-${m.accountId}`, [canAdmin() && !ownerLocked && ["ws-mbr-role", m.accountId, "Change role", ""], canAdmin() && !ownerLocked && ["ws-mbr-pay", m.accountId, m.pay ? "Edit pay" : "Set pay schedule", ""], po, canAdmin() && !self && !ownerLocked && ["ws-mbr-del", m.accountId, "Remove from business", "Ends their access right away"]]) : "";
   return h`<li class="wsr mbr${pend ? " is-od" : ""}" style="${pend ? "background:var(--wait-wash, var(--sunken))" : ""}">
     <div class="n">${memberLabel(m)}<p class="s mono" translate="no">${m.accountId}</p>${m.email ? h`<p class="s">${m.email}</p>` : ""}</div>
     <div class="c3"><span>${ROLE_L[m.role] || m.role}</span><p class="s">${payText(m.pay)}</p></div>
     <div class="d">${m.payout && m.payout.address ? h`<span class="mono" translate="no" style="overflow-wrap:anywhere">${m.payout.address}</span>` : h`<span class="muted">None yet</span>`}${pend ? h`<span class="r" style="color:var(--wait)">Waiting for approval: <span class="mono" translate="no">${pend.address}</span>${pend.requestedAt ? `, asked ${fmtISO(wsDateOf(pend.requestedAt) || "")}` : ""}</span>` : ""}</div>
     <div class="x">${menu}</div>
-    ${pend && canAppr ? h`<div class="acts3"><button class="btn btn-primary btn-sm" type="button" data-act="ws-po-ok" data-id="${m.accountId}" data-fk="pa-${m.accountId}">Approve new address<span class="vh"> for ${memberLabel(m)}</span></button><button class="btn btn-secondary btn-sm" type="button" data-act="ws-po-no" data-id="${m.accountId}" data-fk="pr-${m.accountId}">Reject<span class="vh"> new address for ${memberLabel(m)}</span></button></div>` : pend && self ? h`<div class="acts3"><span class="sm muted">Someone else must approve your own change.</span></div>` : ""}
+    ${pend && canAppr ? h`<div class="acts3"><button class="btn btn-primary btn-sm" type="button" data-act="ws-po-ok" data-id="${m.accountId}" data-fk="pa-${m.accountId}">Approve new address<span class="vh"> for ${memberLabel(m)}</span></button><button class="btn btn-secondary btn-sm" type="button" data-act="ws-po-no" data-id="${m.accountId}" data-fk="pr-${m.accountId}">Reject<span class="vh"> new address for ${memberLabel(m)}</span></button></div>` : pend && self ? h`<div class="acts3"><span class="sm muted">Someone else must approve your own change.</span></div>` : mine ? h`<div class="acts3"><span class="sm muted">You asked for this change. Someone else must approve it.</span></div>` : ""}
   </li>`;
 }
 const inviteURL = (code) => { const u = new URL(location.href); u.hash = ""; u.search = ""; u.searchParams.set("invite", code); if (!NETINFO || NETINFO.default !== NET.id) u.searchParams.set("network", NET.id); return u.toString(); }; // invites are per network
@@ -4831,9 +4831,9 @@ function wsRoleDialog(m) {
 }
 function wsPayoutDialog(m) {
   const self = m.accountId === WS.acct;
-  wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">${self ? "Change my payout address" : `${memberLabel(m)}’s payout address`}</h2><p class="lead">${self ? "Another owner, admin or signer approves the change before it’s used." : "A NEAR account that receives their USDC. Your change applies right away and shows in Activity."}</p>
+  wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">${self ? "Change my payout address" : `${memberLabel(m)}’s payout address`}</h2><p class="lead">${self ? "Another owner, admin or signer approves the change before it’s used." : isOwnerWS() ? "A NEAR account that receives their USDC. Your change applies right away and shows in Activity." : "A NEAR account that receives their USDC. Another owner, admin or signer approves your change before it’s used."}</p>
     <form class="wsform" data-wsform="mpayout" data-id="${m.accountId}" novalidate>${wfld("mp-addr", "Payout address", winp("mp-addr", "address", m.payout ? m.payout.address : "", 'autocomplete="off" spellcheck="false"'))}
-      <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot" style="margin-top:4px"><button class="btn btn-secondary" type="button" data-act="ws-dlg-close">Cancel</button><button class="btn btn-primary" type="submit">${self ? "Request change" : "Save address"}</button></div></form>`, { narrow: true });
+      <p class="dalert" id="wd-err" role="alert" hidden></p><div class="dfoot" style="margin-top:4px"><button class="btn btn-secondary" type="button" data-act="ws-dlg-close">Cancel</button><button class="btn btn-primary" type="submit">${self || !isOwnerWS() ? "Request change" : "Save address"}</button></div></form>`, { narrow: true });
 }
 function wsPayDialog(m) {
   wsOpenDialog(h`<h2 id="wd-title" tabindex="-1">${m.pay ? "Edit" : "Set"} ${memberLabel(m)}’s pay</h2><p class="lead">The pay schedule plans each payday on Home and in alerts. Takara doesn’t send the money.</p>
