@@ -614,3 +614,91 @@ test("the Node adapter takes the first x-forwarded-for hop as the client IP", as
   await h({ method: "POST", url: "/api/auth/challenge", headers: { host: "x" }, body: {}, socket: { remoteAddress: "127.0.0.1" } }, res);
   assert.deepEqual(seen, ["203.0.113.9", "127.0.0.1"]);
 });
+
+// ------------------------------------------------------------------ security review regressions
+async function team(env) {
+  const A = await signIn(env, "alice.near"), D = await signIn(env, "dan.near"), E = await signIn(env, "eve.near"), S = await signIn(env, "sam.near");
+  const id = (await call(env.api, "POST", "v1/biz", { token: A, body: { name: "Acme" } })).body.id;
+  for (const [tok, role, name] of [[D, "admin", "Dan"], [S, "signer", "Sam"], [E, "employee", "Eve"]]) {
+    const inv = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: A, body: { name, role } });
+    assert.equal((await call(env.api, "POST", `v1/invites/${inv.body.code}/accept`, { token: tok, body: {} })).status, 201);
+  }
+  return { A, D, E, S, id };
+}
+
+test("an admin never sees the code of an owner invite (no admin -> owner escalation)", async () => {
+  const env = setup();
+  const { A, D, id } = await team(env);
+  const owner = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: A, body: { name: "Co-founder", role: "owner" } });
+  const emp = await call(env.api, "POST", `v1/biz/${id}/invites`, { token: D, body: { name: "New hire", role: "employee" } });
+  const list = (await call(env.api, "GET", `v1/biz/${id}/invites`, { token: D })).body;
+  const o = list.find((i) => i.role === "owner");
+  assert.ok(o, "the owner invite is still listed");
+  assert.equal(o.code, null);
+  assert.equal(o.url, null);
+  assert.ok(!JSON.stringify(list).includes(owner.body.code), "the code appears nowhere in the admin's list");
+  assert.equal(list.find((i) => i.role === "employee").code, emp.body.code, "admins still see codes of invites they may create");
+  const alerts = (await call(env.api, "GET", `v1/biz/${id}/alerts`, { token: D })).body;
+  assert.ok(alerts.some((a) => a.kind === "invite_open" && a.name === "Co-founder" && a.id === null));
+  assert.ok(!JSON.stringify(alerts).includes(owner.body.code), "nor in the admin's alerts");
+  // the owner still sees it
+  assert.equal((await call(env.api, "GET", `v1/biz/${id}/invites`, { token: A })).body.find((i) => i.role === "owner").code, owner.body.code);
+  assert.ok((await call(env.api, "GET", `v1/biz/${id}/alerts`, { token: A })).body.some((a) => a.id === owner.body.code));
+});
+
+test("payout approval is bound to the address the approver saw", async () => {
+  const env = setup();
+  const { E, S, id } = await team(env);
+  const P = `v1/biz/${id}/members/eve.near/payout`;
+  await call(env.api, "POST", P, { token: E, body: { address: "eve-new.near" } });
+  await call(env.api, "POST", P, { token: E, body: { address: "mallory.near" } }); // swapped after the approver looked
+  const stale = await call(env.api, "POST", `${P}/approve`, { token: S, body: { address: "eve-new.near" } });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.error, "payout_changed");
+  const members = (await call(env.api, "GET", `v1/biz/${id}/members`, { token: S })).body;
+  assert.equal(members.find((m) => m.accountId === "eve.near").payout, null, "nothing applied");
+  assert.equal((await call(env.api, "POST", `${P}/reject`, { token: S, body: { address: "eve-new.near" } })).status, 409);
+  const ok = await call(env.api, "POST", `${P}/approve`, { token: S, body: { address: "mallory.near" } });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.payout.address, "mallory.near");
+});
+
+test("an employee can't tell members from non-members through the payout route", async () => {
+  const env = setup();
+  const { E, id } = await team(env);
+  for (const acct of ["sam.near", "nobody.near"]) {
+    const r = await call(env.api, "POST", `v1/biz/${id}/members/${acct}/payout`, { token: E, body: { address: "eve.near" } });
+    assert.equal(r.status, 403, acct);
+  }
+});
+
+test("dates must be strings, and export ignores inherited names", async () => {
+  const env = setup();
+  const { A, S, E, id } = await team(env);
+  for (const [path, body] of [
+    ["subs", { vendor: "Figma", amount: "10", startDate: ["2026-01-01"] }],
+    ["subs", { vendor: "Figma", amount: "10", nextDueDate: ["2026-01-01"] }],
+    ["subs", { vendor: "Figma", amount: "10", endDate: ["2026-12-01"] }],
+    ["bills", { vendor: "AWS", amount: "10", dueDate: ["2026-01-01"] }],
+  ]) {
+    const r = await call(env.api, "POST", `v1/biz/${id}/${path}`, { token: S, body });
+    assert.equal(r.status, 400, JSON.stringify(body));
+  }
+  assert.equal((await call(env.api, "PATCH", `v1/biz/${id}/members/eve.near`, { token: A, body: { pay: { amount: "5", cadence: "monthly", nextDate: ["2026-01-01"] } } })).status, 400);
+  assert.equal((await call(env.api, "POST", `v1/biz/${id}/invites`, { token: A, body: { name: "X", role: "employee", payAmount: "5", payNextDate: ["2026-01-01"] } })).status, 400);
+  assert.equal((await call(env.api, "POST", `v1/biz/${id}/ask`, { token: A, body: { question: "what is overdue" } })).status, 200);
+  for (const what of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+    const r = await call(env.api, "GET", `v1/biz/${id}/export.csv`, { token: A, query: { what } });
+    assert.equal(r.status, 400, what);
+  }
+  void E;
+});
+
+test("preview deployments keep workspace data apart from production", async () => {
+  const { storePrefix } = await import("../lib/workspace.mjs");
+  assert.equal(storePrefix({ VERCEL: "1", VERCEL_ENV: "production", VERCEL_REGION: "iad1" }), "");
+  assert.equal(storePrefix({ VERCEL: "1", VERCEL_ENV: "preview", VERCEL_REGION: "iad1" }), "preview/");
+  assert.equal(storePrefix({ VERCEL_REGION: "dev1" }), "dev/");
+  assert.equal(storePrefix({}), "dev/");
+  assert.equal(storePrefix({ VERCEL_ENV: "preview", TAKARA_WS_PREFIX: "x/" }), "x/");
+});

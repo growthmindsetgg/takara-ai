@@ -17,8 +17,7 @@ let devSecret = null;
  * True on a deployed Vercel function (production or preview) or with NODE_ENV=production.
  * `vercel dev` sets VERCEL_REGION=dev1 and neither VERCEL nor VERCEL_ENV, so it counts as local.
  */
-export const isProduction = () => {
-  const e = process.env;
+export const isProduction = (e = process.env) => {
   if (e.VERCEL_ENV === "development" || e.VERCEL_REGION === "dev1") return false;
   return ["production", "preview"].includes(e.VERCEL_ENV) || e.VERCEL === "1" || !!e.VERCEL_REGION || e.NODE_ENV === "production";
 };

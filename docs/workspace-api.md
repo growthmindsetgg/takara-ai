@@ -84,13 +84,13 @@ POST   /api/v1/biz/:id/treasury {contract}        (owner) verifies on chain call
 DELETE /api/v1/biz/:id/treasury                   (owner)
 GET    /api/v1/biz/:id/members                    (owner/admin/signer: all; employee: self only)
 POST   /api/v1/biz/:id/invites {name, email?, role, payAmount?, payCadence?, payNextDate?} → { code, url }  (owner/admin)
-GET    /api/v1/biz/:id/invites                    (owner/admin)  · DELETE /api/v1/biz/:id/invites/:code
+GET    /api/v1/biz/:id/invites                    (owner/admin; an admin gets owner invites with code and url null)  · DELETE /api/v1/biz/:id/invites/:code
 GET    /api/v1/invites/:code                      (signed-in) → { bizName, role, name }  (no other biz data)
 POST   /api/v1/invites/:code/accept {name, payoutAddress?}  → Member; adds acct index; invite deleted
 PATCH  /api/v1/biz/:id/members/:acct {role?, pay?, name?}   (owner/admin; owners only by owners)
 DELETE /api/v1/biz/:id/members/:acct              (owner/admin; cannot remove last owner)
 POST   /api/v1/biz/:id/members/:acct/payout {address}       (self → pending; owner/admin/signer → applies)
-POST   /api/v1/biz/:id/members/:acct/payout/approve | /reject   (owner/admin/signer, not self)
+POST   /api/v1/biz/:id/members/:acct/payout/approve | /reject {address?}   (owner/admin/signer, not self; address = the pending address reviewed, 409 payout_changed if it moved)
 GET/POST          /api/v1/biz/:id/subs        · PATCH/DELETE /api/v1/biz/:id/subs/:sid
 POST   /api/v1/biz/:id/subs/:sid/cancel  · POST /api/v1/biz/:id/subs/:sid/paid {tx?}  (advances nextDueDate)
 GET/POST          /api/v1/biz/:id/bills       · PATCH/DELETE /api/v1/biz/:id/bills/:bid
@@ -261,7 +261,7 @@ These are changes from the contract above. Routes and record shapes are unchange
   - Preview deployments without the secret return 500 `not_configured`, by design.
 - **Optional variables:**
   - `TAKARA_APP_URL`, the invite link base.
-  - `TAKARA_WS_PREFIX`, a Blob namespace. It defaults to empty on a deployed function and `dev/` elsewhere.
+  - `TAKARA_WS_PREFIX`, a Blob namespace. It defaults to empty on the production deployment, `preview/` on preview deployments, and `dev/` elsewhere.
   - `TAKARA_AUTH_RECIPIENT`.
 - **How "deployed" is detected:** `VERCEL_ENV` is production or preview, or `VERCEL=1`, or `VERCEL_REGION` is set to a real region. `vercel dev` sets `VERCEL_REGION=dev1` and counts as local.
   - **Check after the first deploy:** the first sign-in's nonce document must appear under `ws/nonce/`, not `dev/ws/nonce/`.

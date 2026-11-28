@@ -118,7 +118,8 @@ const vText = (v, field, max) => {
   return v.trim() || null;
 };
 const vAmount = (v, field = "amount") => parseAmount(v) ?? fail(400, "bad_" + field, `${field} must be a number greater than 0 and at most 1000000000, with up to 6 decimals`);
-const vDate = (v, field) => (parseDate(v) ? v : fail(400, "bad_" + field, `${field} must be a real date, YYYY-MM-DD`));
+// Strings only: parseDate(String(["2026-01-01"])) would pass and store an array that later breaks sorting.
+const vDate = (v, field) => (typeof v === "string" && parseDate(v) ? v : fail(400, "bad_" + field, `${field} must be a real date, YYYY-MM-DD`));
 const vEnum = (v, list, field) => (list.includes(v) ? v : fail(400, "bad_" + field, `${field} must be one of: ${list.join(", ")}`));
 const vAccount = (net, v, field = "accountId") => (validAccountId(net, v) ? v : fail(400, "bad_" + field, `${field} must be a valid NEAR ${net} account (name.${net === "mainnet" ? "near" : "testnet"} or a 64-character implicit account)`));
 const vEmail = (v) => {
@@ -168,6 +169,8 @@ function bizOut(b, role) {
   if (role === "employee") return { id: b.id, name: b.name, network: b.network, currency: b.currency, timezone: b.timezone };
   return b;
 }
+/** An invite code is a bearer credential for its role: only owners may see the code of an owner invite. */
+const canSeeInviteCode = (me, inv) => inv.role !== "owner" || me.role === "owner";
 const subEnded = (s, today) => !!s.endDate && (s.nextDueDate > s.endDate || s.endDate < today);
 const subLive = (s, today) => s.status === "active" && !subEnded(s, today);
 
@@ -265,7 +268,7 @@ export function alerts(doc, me, today, nowMs) {
     if (MANAGE.includes(me.role)) {
       for (const i of doc.invites) {
         if (Date.parse(i.expiresAt) <= nowMs) continue;
-        add({ kind: "invite_open", type: "invite", id: i.code, name: i.name, date: i.expiresAt.slice(0, 10), message: `Invite for ${i.name} (${i.role}) hasn't been accepted yet. It expires ${i.expiresAt.slice(0, 10)}.` });
+        add({ kind: "invite_open", type: "invite", id: canSeeInviteCode(me, i) ? i.code : null, name: i.name, date: i.expiresAt.slice(0, 10), message: `Invite for ${i.name} (${i.role}) hasn't been accepted yet. It expires ${i.expiresAt.slice(0, 10)}.` });
       }
     }
   } else {
@@ -662,9 +665,10 @@ export function createWorkspaceApi(opts = {}) {
   }));
   route("POST", "v1/biz/:id/members/:acct/payout", (c) => mutate(c, null, (doc, me, today) => {
     strictKeys(c.body, ["address"]);
+    // Role check before the lookup, so an employee can't probe who is a member (403 vs 404).
+    if (c.params.acct !== me.accountId && !FIN.includes(me.role)) fail(403, "forbidden", "You can only change your own payout address.");
     const m = findMember(doc, c.params.acct);
     const self = m.accountId === me.accountId;
-    if (!self && !FIN.includes(me.role)) fail(403, "forbidden", "You can only change your own payout address.");
     const address = vAccount(doc.business.network, c.body.address, "address");
     const t = isoNow(now());
     // A self-change waits for someone else, unless an owner has no one else who could approve it.
@@ -681,11 +685,15 @@ export function createWorkspaceApi(opts = {}) {
   }));
   for (const verb of ["approve", "reject"]) {
     route("POST", `v1/biz/:id/members/:acct/payout/${verb}`, (c) => mutate(c, FIN, (doc, me, today) => {
-      strictKeys(c.body ?? {}, []);
+      // address (optional): the pending address the approver saw. If the member replaced the request since,
+      // the decision doesn't silently apply to the new address.
+      strictKeys(c.body ?? {}, ["address"]);
       const m = findMember(doc, c.params.acct);
       if (m.accountId === me.accountId) fail(403, "forbidden", "Someone else has to approve or reject your own payout change.");
       if (!m.payoutPending) fail(409, "nothing_pending", "There's no payout change waiting for approval.");
       const addr = m.payoutPending.address;
+      const seen = c.body?.address;
+      if (seen != null && seen !== "" && seen !== addr) fail(409, "payout_changed", `The pending payout address changed to ${addr}. Review it again.`);
       if (verb === "approve") m.payout = { chain: "near", token: "USDC", address: addr };
       m.payoutPending = null;
       log(doc, me.accountId, `payout.${verb}`, `${verb === "approve" ? "Approved" : "Rejected"} ${m.name}'s payout address ${addr}`, now());
@@ -726,7 +734,12 @@ export function createWorkspaceApi(opts = {}) {
     });
     return { status: 201, json: { code, url: inviteUrl(c, code) } };
   });
-  route("GET", "v1/biz/:id/invites", (c) => read(c, MANAGE, (doc) => doc.invites.filter((i) => Date.parse(i.expiresAt) > now()).map((i) => ({ ...i, url: inviteUrl(c, i.code) }))));
+  // An admin sees owner invites (who, when) but not their code or link: holding it would let them make an owner.
+  route("GET", "v1/biz/:id/invites", (c) => read(c, MANAGE, (doc, me) => doc.invites.filter((i) => Date.parse(i.expiresAt) > now()).map((i) => {
+    if (canSeeInviteCode(me, i)) return { ...i, url: inviteUrl(c, i.code) };
+    const { code, ...rest } = i;
+    return { ...rest, code: null, url: null };
+  })));
   route("DELETE", "v1/biz/:id/invites/:code", async (c) => {
     await mutate(c, MANAGE, (doc, me) => {
       const i = doc.invites.find((x) => x.code === c.params.code) ?? fail(404, "not_found", "No such invite.");
@@ -868,7 +881,7 @@ export function createWorkspaceApi(opts = {}) {
   route("GET", "v1/biz/:id/activity", (c) => read(c, FIN, (doc) => doc.log));
   route("GET", "v1/biz/:id/export.csv", (c) => read(c, FIN, (doc, me, today) => {
     const what = c.query.get("what") || "subs";
-    const spec = CSV[what] ?? fail(400, "bad_what", "what must be subs, bills or members");
+    const spec = (Object.hasOwn(CSV, what) && CSV[what]) || fail(400, "bad_what", "what must be subs, bills or members");
     const slug = doc.business.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "business";
     return { status: 200, type: "text/csv; charset=utf-8", headers: { "content-disposition": `attachment; filename="${slug}-${what}-${today}.csv"` }, text: toCsv(spec.cols, spec.rows(doc, today)) };
   }));
@@ -969,12 +982,20 @@ export function createWorkspaceApi(opts = {}) {
 
 // ================================================================== store from env
 let warnedFile = false;
+/**
+ * Blob namespace: "" only on the production deployment. Preview deployments (any pushed branch) share the
+ * project's Blob token, so they get preview/; `vercel dev` and local runs get dev/. TAKARA_WS_PREFIX overrides.
+ */
+export function storePrefix(env = process.env) {
+  if (env.TAKARA_WS_PREFIX != null) return env.TAKARA_WS_PREFIX;
+  if (env.VERCEL_ENV === "preview") return "preview/";
+  return isProduction(env) ? "" : "dev/";
+}
 /** Vercel Blob (encrypted) in production; the local JSON file otherwise. */
 export function defaultStore() {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   const { secret, configured } = sessionSecret(); // throws 500 not_configured in production without a secret
-  // Off a production deployment (e.g. `vercel dev`) documents go under dev/ unless TAKARA_WS_PREFIX says otherwise.
-  if (token && configured) return encrypted(createBlobStore({ token, prefix: process.env.TAKARA_WS_PREFIX ?? (isProduction() ? "" : "dev/") }), secret);
+  if (token && configured) return encrypted(createBlobStore({ token, prefix: storePrefix() }), secret);
   if (isProduction()) throw httpError(500, "not_configured", "Workspace storage isn't configured on this deployment (BLOB_READ_WRITE_TOKEN is missing).");
   const path = process.env.TAKARA_WS_FILE || join(REPO, ".data", "workspaces.json");
   if (!warnedFile) { warnedFile = true; console.warn(`[takara] workspace store: local file ${path}${configured ? " (encrypted)" : ""}${token ? " (BLOB_READ_WRITE_TOKEN is ignored without TAKARA_SESSION_SECRET)" : ""}`); }
