@@ -89,6 +89,8 @@ export function createBlobStore({ token, prefix = "", now = () => Date.now() } =
       const { put } = await lib();
       const opts = { ...base, allowOverwrite: !create };
       if (ifMatch) opts.ifMatch = ifMatch;
+      // Blob deletes it on its own a day after it expires (nonces, invite pointers), so they don't pile up.
+      if (ttlMs) opts.ttlDays = Math.min(730, Math.ceil(ttlMs / 86400000) + 1);
       try {
         const r = await put(P(key), JSON.stringify(wrap(value, ttlMs, now())), opts);
         return { etag: r.etag };

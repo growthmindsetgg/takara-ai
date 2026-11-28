@@ -122,7 +122,7 @@ node scripts/e2e-workspace.mjs --self-test     # offline: base58, borsh tag/layo
 - **Sign-in is real.** For each account the script reads its full-access key from `~/.near-credentials/<network>/<account>.json`, signs the NEP-413 challenge locally and sends `{network, accountId, publicKey, signature (base64, 64 bytes), nonce}`. Private keys and session tokens are never sent elsewhere or printed. It refuses to sign a challenge whose `message` or `recipient` differs from the values above.
 - **Accounts** (testnet default; override with `--accounts a,b,c`): A owner `takara-ai-hq.testnet`, B employee `signer.takara-ai-hq.testnet`, C outsider `agent.takara-ai-hq.testnet`. All three keys are FullAccess on chain.
 - **Steps:** sign-in (plus nonce replay refused) → A starts empty and creates `E2E Test Co <timestamp>` → monthly sub from 2026-01-31 must start at `nextDueDate` 2026-01-31 and advance to 02-28 then 03-31 when marked paid; a yearly sub with `endDate`; a bill due in 3 days → schedule, alerts (bill and overdue sub) and CSV export → invite B as employee (invite read shows only `bizName`, `role`, `name`), B accepts, B's `/me` → employee limits (members = self only, subs/bills/export/PATCH 403, schedule is own pay only, payout change stays pending, self-approve 403, owner approval applies it) → C gets 403/404 on every biz route, including writes and DELETE, and cannot accept a used or revoked invite → last owner removal 409, no/invalid/tampered token 401, a real key that isn't on the account 401, unknown biz 404 → `ask "what's due this week"` must name the bill → a fresh sign-in still sees all data → A deletes the business, and it leaves B's and A's memberships.
-- **Placeholders:** `--check-placeholders` requires `GET <base>/app` to return the app's HTML with none of `pvtag`, `>Preview<`, `HOW[`, `data-how`.
+- **Placeholders:** `--check-placeholders` requires `GET <base>/app` to return the app's HTML with none of the markers below. On a localhost base it falls back to `/`, where the local server serves the app. The markers are `pvtag`, `>Preview<`, `HOW[`, `data-how`.
 - **Output:** every check prints PASS or FAIL with a reason, and the run ends with a list of failures giving the exact request and response. Exit 0 only with zero FAILs. The business is deleted even when a step fails. Leftover `E2E Test Co …` businesses that A owns from a crashed run are deleted before step 2, and any other membership of A counts as a FAIL.
 
 ## Run locally
@@ -138,11 +138,11 @@ TAKARA_WS_FILE=/tmp/ws.json npm run dashboard   # another store file (default .d
 
 - **Store:** the JSON file `.data/workspaces.json` (git-ignored). Delete it to start over.
 - **Sessions:** without `TAKARA_SESSION_SECRET` the server makes a random secret per process and logs a warning, so a restart signs everyone out. Set any 32+ character value to keep sessions across restarts; the file store is then encrypted with it too.
-- **Sign-in is real:** `/api/auth/verify` checks the key on chain through FastNEAR. A never-funded implicit account (64-hex id equal to its own public key) also signs in.
+- **Sign-in is real:** `/api/auth/verify` checks the key on chain through FastNEAR (implicit-account rule: Deviations 14).
 - **Invite links** point at `http://localhost:8787/?invite=<code>` locally and at `https://<host>/app?invite=<code>` when hosted. `TAKARA_APP_URL` overrides the base.
 - **`vercel dev`** (from `platform/`) also works. It routes the same functions through the `vercel.json` rewrite. With the project's pulled env (Blob token and session secret) it uses the real Blob store, but under the `dev/` prefix, never the production paths. Set `TAKARA_WS_PREFIX` to choose another prefix.
 - **Tests:** `cd platform && npm test`, which runs `node --test test/workspace.test.mjs`. It uses the file store in a temp dir and a mocked RPC.
-- **Gate:** `node scripts/e2e-workspace.mjs --base http://localhost:8787 --network testnet`. It passes 92/0 against the local server.
+- **Gate:** `node scripts/e2e-workspace.mjs --base http://localhost:8787 --network testnet`. It passes against the local server (file store) and under `vercel dev` (real Blob, namespaced).
 
 ## Deviations
 
@@ -162,7 +162,8 @@ These are changes from the contract above. Routes and record shapes are unchange
    | `ws/invite/{sha256(code)}.json` | `{bizId, expiresAt}`, a pointer. The invite itself lives in the business document's `invites`. |
    | `ws/nonce/{hex}.json` | `{network, expiresAt}` |
 
-   - Blob has no TTL, so invites and nonces carry an expiry and expired ones read as missing.
+   - Invites and nonces carry an expiry, and expired ones read as missing.
+   - They are also written with Blob `ttlDays` (1 day after expiry), so Blob deletes them on its own. Each such write costs one extra Blob Advanced Operation.
    - Business ids look like `b_` plus 12 characters.
 3. **Encryption at rest.** Every Blob document is AES-256-GCM encrypted.
    - The key is HKDF-SHA256(`TAKARA_SESSION_SECRET`, info `takara-ws-v1`).
@@ -206,7 +207,11 @@ These are changes from the contract above. Routes and record shapes are unchange
       - `date` and `amount` may be `null`.
       - Overdue alerts come first.
       - Employees get only `payout_pending` and `pay_upcoming` (within 7 days) for themselves. Bills alert 7 days ahead.
+    - `GET /schedule` items also carry `overdue: true|false`.
+      - An overdue subscription appears once, at its `nextDueDate`, with `overdue: true`. Its later cycles show again once it is marked paid up to date.
+      - Overdue open bills are included and flagged too.
     - `POST /ask` returns `{answer, items?}`, where `items` has the schedule item shape.
+      - "What's due …" answers lead with the overdue items, for example "1 overdue: E2E Monthly 12.50 USDC, due since 2026-03-31.", then list what falls in the window.
       - Owners, admins and signers can ask about overdue items, due dates for a named vendor or person, what's due today, tomorrow, this or next week, this or next month or the next N days, subscription cost per month or year, payroll, pending payout changes and open bills.
       - Employees get answers about their own pay and payout only.
     - `GET /invites` returns the open invite records plus `code` and `url`.
@@ -238,6 +243,8 @@ These are changes from the contract above. Routes and record shapes are unchange
     | `schedule` `days` | 0–366 |
 14. **Sign-in.**
     - `signature` may be base64 (NEP-413) or base58, with or without an `ed25519:` prefix.
+    - A never-funded implicit account can sign in when its 64-hex id equals the signing public key and the account doesn't exist on chain yet. Such an account has no access keys to check, and its id is its key.
+    - Once the account exists, only its real FullAccess keys count.
     - A nonce made for one network can't verify on another.
     - The challenge's `recipient` can be overridden with `TAKARA_AUTH_RECIPIENT`. The default is `takara-ai.vercel.app`.
 
@@ -249,7 +256,18 @@ These are changes from the contract above. Routes and record shapes are unchange
   - Preview deployments without the secret return 500 `not_configured`, by design.
 - **Optional variables:**
   - `TAKARA_APP_URL`, the invite link base.
-  - `TAKARA_WS_PREFIX`, a Blob namespace. It defaults to empty in production and `dev/` elsewhere.
+  - `TAKARA_WS_PREFIX`, a Blob namespace. It defaults to empty on a deployed function and `dev/` elsewhere.
+- **How "deployed" is detected:** `VERCEL_ENV` is production or preview, or `VERCEL=1`, or `VERCEL_REGION` is set to a real region. `vercel dev` sets `VERCEL_REGION=dev1` and counts as local.
+  - **Check after the first deploy:** the first sign-in's nonce document must appear under `ws/nonce/`, not `dev/ws/nonce/`.
   - `TAKARA_AUTH_RECIPIENT`.
 - `platform/package.json` now depends on `@vercel/blob@2.9.0` (lockfile in `platform/package-lock.json`). Vercel installs it on build.
 - `platform/vercel.json` rewrites `/api/v1/(.*)` to `/api/v1?path=$1`. The router accepts either the original path or `?path=`.
+
+### Open decisions and known gaps
+
+- **Member import adds accounts without their consent.** An owner or admin can add any account by id. A stranger could fill someone's account index up to the 50-business cap, which blocks that person's `POST /biz`. They could also add the gate's account A to a business, which the gate counts as a FAIL. Options:
+  - Import creates invites instead.
+  - Imported members start as pending until they accept.
+  - Drop the per-account cap for imported memberships.
+- **`/api/auth/challenge` is unauthenticated.** Every call writes one small Blob document, which Blob deletes about a day after it expires. There is no per-IP limit.
+- **Dependency audit.** `npm audit` reports a high-severity zod advisory (GHSA-mrhx-c7xc-m3w5) through `@vercel/oidc`, a dependency of `@vercel/blob@2.9.0`. Our code doesn't use that OIDC path; the store authenticates with `BLOB_READ_WRITE_TOKEN`.

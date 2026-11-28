@@ -13,8 +13,15 @@ export const httpError = (status, code, message) => Object.assign(new Error(mess
 
 // ------------------------------------------------------------------ secret
 let devSecret = null;
-/** True on a Vercel production or preview deployment, or with NODE_ENV=production (not under `vercel dev`). */
-export const isProduction = () => ["production", "preview"].includes(process.env.VERCEL_ENV) || process.env.NODE_ENV === "production";
+/**
+ * True on a deployed Vercel function (production or preview) or with NODE_ENV=production.
+ * `vercel dev` sets VERCEL_REGION=dev1 and neither VERCEL nor VERCEL_ENV, so it counts as local.
+ */
+export const isProduction = () => {
+  const e = process.env;
+  if (e.VERCEL_ENV === "development" || e.VERCEL_REGION === "dev1") return false;
+  return ["production", "preview"].includes(e.VERCEL_ENV) || e.VERCEL === "1" || !!e.VERCEL_REGION || e.NODE_ENV === "production";
+};
 /** The configured session secret, or a per-process random one in local dev. Throws 500 in production without one. */
 export function sessionSecret() {
   const s = process.env.TAKARA_SESSION_SECRET;
