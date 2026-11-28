@@ -1,6 +1,9 @@
 {
   "functions": { "api/**/*.js": { "includeFiles": "{lib,data}/**", "maxDuration": 30 } },
   "cleanUrls": true,
+  "rewrites": [
+    { "source": "/api/v1/(.*)", "destination": "/api/v1?path=$1" }
+  ],
   "headers": [
     { "source": "/(.*)", "headers": [
       { "key": "X-Content-Type-Options", "value": "nosniff" },

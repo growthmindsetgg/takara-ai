@@ -22,6 +22,7 @@ import { netContext, networkStatus, requestedNetwork, ownerReport, publicLedger 
 import { runEngine } from "../scripts/lib/engine.mjs";
 import * as K from "../scripts/lib/takara.mjs";
 import { answer, dedupeDecisions } from "../scripts/lib/chat.mjs";
+import { createWorkspaceApi, nodeHandler } from "../platform/lib/workspace.mjs";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const FIXTURES = process.env.TAKARA_DEPLOYMENTS_DIR ?? join(K.ROOT, "fixtures"); // override: tests only
@@ -146,6 +147,14 @@ async function recordWalletTx(ctx, body) {
   return { ok: true, recorded: true };
 }
 
+// ------------------------------------------------------------------ workspaces
+// The hosted workspace API (platform/lib/workspace.mjs, contract docs/workspace-api.md), mounted
+// as-is. It authenticates with its own wallet-signed Bearer sessions, not the dashboard token.
+// Store: .data/workspaces.json unless BLOB_READ_WRITE_TOKEN and TAKARA_SESSION_SECRET are set.
+const wsApi = createWorkspaceApi({ appPath: "/" });
+const wsAuth = nodeHandler(wsApi, "/api/auth");
+const wsV1 = nodeHandler(wsApi, "/api/v1");
+
 // ------------------------------------------------------------------ http
 const send = (res, code, body, type = "application/json") => {
   res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
@@ -157,6 +166,8 @@ createServer(async (req, res) => {
   try {
     if (!HOSTS.has(String(req.headers.host).toLowerCase())) return send(res, 421, { error: "unexpected Host" });
     const url = new URL(req.url, "http://localhost");
+    if (url.pathname.startsWith("/api/auth/")) return await wsAuth(req, res);
+    if (url.pathname.startsWith("/api/v1/")) return await wsV1(req, res);
     if (req.method === "GET" && url.pathname === "/") return send(res, 200, readFileSync(join(K.ROOT, "web", "index.html"), "utf8").replace("__TAKARA_TOKEN__", TOKEN), "text/html; charset=utf-8");
     if (req.method === "GET" && url.pathname === "/api/network") return send(res, 200, await status());
     if (req.method === "GET" && url.pathname === "/api/public") return send(res, 200, await ledger(await contextFor(req)));
