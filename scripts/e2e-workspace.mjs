@@ -512,12 +512,18 @@ async function run(opts) {
 async function checkPlaceholders(opts) {
   BASE = opts.base;
   step("no placeholders in /app");
-  const r = await http("GET", "/app", { raw: true });
+  let r = await http("GET", "/app", { raw: true });
+  // The local dashboard server (backend/server.mjs) serves the app page at "/", the hosted site at /app.
+  if (r.status !== 200 && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE)) {
+    note(`GET /app -> ${r.status} on the local server; the local app page is at "/", checking that instead`);
+    r = await http("GET", "/", { raw: true });
+  }
   const looksLikeApp = r.status === 200 && /<html/i.test(r.text) && /takara/i.test(r.text);
-  if (!check(`GET ${BASE}/app -> 200 HTML page of the app (${r.text.length} bytes)`, looksLikeApp, `${r.request} -> ${r.status} ${clip(r.text, 200)}`, r)) return;
+  const page = r.request.split(" ")[1];
+  if (!check(`GET ${BASE}${page} -> 200 HTML page of the app (${r.text.length} bytes)`, looksLikeApp, `${r.request} -> ${r.status} ${clip(r.text, 200)}`, r)) return;
   for (const m of PLACEHOLDER_MARKERS) {
     const i = r.text.indexOf(m);
-    check(`/app has no "${m}"`, i < 0, `found at offset ${i}: ...${r.text.slice(Math.max(0, i - 60), i + 60).replace(/\s+/g, " ")}...`);
+    check(`${page} has no "${m}"`, i < 0, `found at offset ${i}: ...${r.text.slice(Math.max(0, i - 60), i + 60).replace(/\s+/g, " ")}...`);
   }
 }
 
